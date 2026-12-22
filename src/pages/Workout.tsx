@@ -7,7 +7,7 @@ import { exName, getEx, youtubeUrl } from '../lib/exercises';
 import { fmtDuration, fmtSec } from '../lib/dates';
 import { freeEntry, parseQuick, sessionSets, sessionVolume } from '../lib/training';
 import { driveAuto } from '../lib/drive';
-import { Icon, Sheet, toast } from '../components/ui';
+import { Icon, NumInput, Sheet, toast } from '../components/ui';
 import { Demo, Thumb } from '../components/Media';
 import { ExercisePicker } from '../components/Exercises';
 
@@ -287,18 +287,18 @@ export default function Workout() {
                     <span className="xs muted ellipsis">{ph?.prev?.[j] ?? '—'}</span>
                     {cardio ? (
                       <>
-                        <input className="cell" inputMode="decimal" aria-label="Minutes" placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec != null ? String(Math.round(st.sec / 60)) : ''} onChange={(e) => patchSet(cur, j, { sec: num(e.target.value) != null ? num(e.target.value)! * 60 : undefined })} />
-                        <input className="cell" inputMode="decimal" aria-label="Km" placeholder="—" value={st.km ?? ''} onChange={(e) => patchSet(cur, j, { km: num(e.target.value) })} />
+                        <NumInput className="cell" inputMode="decimal" aria-label="Minutes" placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec != null ? Math.round(st.sec / 60) : undefined} onValue={(v) => patchSet(cur, j, { sec: v != null ? v * 60 : undefined })} />
+                        <NumInput className="cell" inputMode="decimal" aria-label="Km" placeholder="—" value={st.km} onValue={(v) => patchSet(cur, j, { km: v })} />
                       </>
                     ) : time ? (
                       <>
-                        <input className="cell" inputMode="decimal" aria-label="Kg" placeholder="—" value={st.kg ?? ''} onChange={(e) => patchSet(cur, j, { kg: num(e.target.value) })} />
-                        <input className="cell" inputMode="numeric" aria-label={L('Secondes', 'Seconds')} placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec ?? ''} onChange={(e) => patchSet(cur, j, { sec: num(e.target.value) })} />
+                        <NumInput className="cell" inputMode="decimal" aria-label="Kg" placeholder="—" value={st.kg} onValue={(v) => patchSet(cur, j, { kg: v })} />
+                        <NumInput className="cell" inputMode="numeric" aria-label={L('Secondes', 'Seconds')} placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec} onValue={(v) => patchSet(cur, j, { sec: v })} />
                       </>
                     ) : (
                       <>
-                        <input className="cell" inputMode="decimal" aria-label="Kg" placeholder={ph?.kg != null ? fmtNum(ph.kg, lang, 2) : '—'} value={st.kg ?? ''} onChange={(e) => patchSet(cur, j, { kg: num(e.target.value) })} />
-                        <input className="cell" inputMode="numeric" aria-label={L('Répétitions', 'Reps')} placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.reps ?? ''} onChange={(e) => patchSet(cur, j, { reps: num(e.target.value) })} />
+                        <NumInput className="cell" inputMode="decimal" aria-label="Kg" placeholder={ph?.kg != null ? fmtNum(ph.kg, lang, 2) : '—'} value={st.kg} onValue={(v) => patchSet(cur, j, { kg: v })} />
+                        <NumInput className="cell" inputMode="numeric" aria-label={L('Répétitions', 'Reps')} placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.reps} onValue={(v) => patchSet(cur, j, { reps: v })} />
                       </>
                     )}
                     <select className="cell" aria-label="RPE" value={st.rpe ?? ''} onChange={(e) => patchSet(cur, j, { rpe: num(e.target.value) })} style={{ padding: 0, appearance: 'none', textAlignLast: 'center' }}>
@@ -344,7 +344,7 @@ export default function Workout() {
           {active.entries.some((e) => e.sets.some((s) => !s.done)) && <p className="small muted">{L('Les séries non validées ne seront pas enregistrées.', 'Unchecked sets won\'t be saved.')}</p>}
           {active.cardioAfter !== undefined && (
             <label className="field"><span>{L('CARDIO APRÈS LA SÉANCE (MIN)', 'CARDIO AFTER THE SESSION (MIN)')}</span>
-              <input className="input" inputMode="numeric" value={active.cardioMin ?? ''} placeholder={active.cardioAfter ? '20-30' : '0'} onChange={(e) => update((s) => ({ ...s, cardioMin: num(e.target.value) }))} /></label>
+              <NumInput className="input" inputMode="numeric" value={active.cardioMin} placeholder={active.cardioAfter ? '20-30' : '0'} onValue={(v) => update((s) => ({ ...s, cardioMin: v }))} /></label>
           )}
           <div className="field"><span>{L('DIFFICULTÉ RESSENTIE (RPE)', 'HOW HARD WAS IT (RPE)')}</span>
             <div className="chips wrap">

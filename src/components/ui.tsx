@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useStore } from '../lib/store';
 import { useNavigate } from 'react-router-dom';
 
 const P: Record<string, ReactNode> = {
@@ -43,6 +44,22 @@ export function Icon({ name, size = 20, stroke = 2, className }: { name: string;
       {P[name]}
     </svg>
   );
+}
+
+const parseNum = (t: string) => {
+  const x = Number(t.trim().replace(',', '.'));
+  return t.trim() === '' || !Number.isFinite(x) ? undefined : x;
+};
+
+/** Champ numérique qui accepte la virgule et garde la saisie en cours (« 42, » puis « 42,5 »). */
+export function NumInput({ value, onValue, ...rest }: { value?: number; onValue: (v?: number) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const lang = useStore((s) => s.settings.lang);
+  const fmt = (v?: number) => (v == null ? '' : lang === 'fr' ? String(v).replace('.', ',') : String(v));
+  const [text, setText] = useState(fmt(value));
+  useEffect(() => {
+    if (parseNum(text) !== value) setText(fmt(value));
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <input {...rest} value={text} onChange={(e) => { setText(e.target.value); onValue(parseNum(e.target.value)); }} />;
 }
 
 /** Logo Forge : une enclume et une étincelle. */

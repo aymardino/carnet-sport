@@ -8,7 +8,7 @@ import { AiError, generateProgram, type CoachForm } from '../lib/ai';
 import { EQUIPMENT, GOALS, LEVELS, PLACES, WEEKDAYS } from '../lib/labels';
 import { isoDate, mondayOf } from '../lib/dates';
 import { itemTarget } from './TemplateDetail';
-import { Icon, TopBar, toast } from '../components/ui';
+import { Icon, NumInput, TopBar, toast } from '../components/ui';
 import { Thumb } from '../components/Media';
 
 const EQ_BY_PLACE: Record<CoachForm['place'], string[]> = {
@@ -126,10 +126,10 @@ export default function Coach() {
           </select></div>
         <label className="field"><span>{L('ÂGE', 'AGE')}</span><input className="input" inputMode="numeric" value={f.age || ''} onChange={(e) => up({ age: Number(e.target.value) || 0 })} /></label>
         <label className="field"><span>{L('TAILLE (CM)', 'HEIGHT (CM)')}</span><input className="input" inputMode="numeric" value={f.taille || ''} onChange={(e) => up({ taille: Number(e.target.value) || 0 })} /></label>
-        <label className="field"><span>{L('POIDS (KG)', 'WEIGHT (KG)')}</span><input className="input" inputMode="decimal" value={f.poids || ''} onChange={(e) => up({ poids: Number(e.target.value.replace(',', '.')) || 0 })} /></label>
+        <label className="field"><span>{L('POIDS (KG)', 'WEIGHT (KG)')}</span><NumInput className="input" inputMode="decimal" value={f.poids || undefined} onValue={(v) => up({ poids: v ?? 0 })} /></label>
       </div>
       {(f.goal === 'seche' || f.goal === 'masse') && (
-        <label className="field"><span>{L('POIDS VISÉ (KG, FACULTATIF)', 'TARGET WEIGHT (KG, OPTIONAL)')}</span><input className="input" inputMode="decimal" value={f.cible ?? ''} onChange={(e) => up({ cible: Number(e.target.value.replace(',', '.')) || undefined })} /></label>
+        <label className="field"><span>{L('POIDS VISÉ (KG, FACULTATIF)', 'TARGET WEIGHT (KG, OPTIONAL)')}</span><NumInput className="input" inputMode="decimal" value={f.cible} onValue={(v) => up({ cible: v })} /></label>
       )}
       <div className="field"><span>{L('NIVEAU', 'LEVEL')}</span>
         <div className="seg">{([1, 2, 3] as const).map((n) => <button key={n} className={f.level === n ? 'on' : ''} onClick={() => up({ level: n })}>{tx(LEVELS[n])}</button>)}</div></div>

@@ -6,7 +6,7 @@ import { useL } from '../lib/i18n';
 import { exName, getEx, getTemplate } from '../lib/exercises';
 import { PLACES, TYPES } from '../lib/labels';
 import { fmtSec } from '../lib/dates';
-import { Icon, TopBar, toast } from '../components/ui';
+import { Icon, NumInput, TopBar, toast } from '../components/ui';
 import { Thumb } from '../components/Media';
 import { ExercisePicker } from '../components/Exercises';
 
@@ -125,7 +125,7 @@ export default function Builder() {
                   </div></div>
                 <label className="field"><span>{unit} MIN</span><input className="cell" inputMode="numeric" value={it.min} onChange={(e) => upd(i, { min: Number(e.target.value) || 0 })} /></label>
                 <label className="field"><span>{unit} MAX</span><input className="cell" inputMode="numeric" value={it.max} onChange={(e) => upd(i, { max: Number(e.target.value) || 0 })} /></label>
-                <label className="field"><span>KG</span><input className="cell" inputMode="decimal" placeholder="—" value={it.kg ?? ''} onChange={(e) => upd(i, { kg: e.target.value ? Number(e.target.value.replace(',', '.')) : undefined })} /></label>
+                <label className="field"><span>KG</span><NumInput className="cell" inputMode="decimal" placeholder="—" value={it.kg} onValue={(v) => upd(i, { kg: v })} /></label>
               </div>
               <div className="grid2">
                 <label className="field"><span>{L('REPOS', 'REST')}</span>
