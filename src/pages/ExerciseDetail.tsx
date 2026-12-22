@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
@@ -8,7 +8,9 @@ import { fmtDay, fmtShort } from '../lib/dates';
 import { bestOf, doneSets, e1rm, fmtSet } from '../lib/training';
 import { Icon, LineChart, TopBar } from '../components/ui';
 import { Demo, MuscleMap } from '../components/Media';
-import { CustomExerciseForm } from '../components/Exercises';
+import { CustomExerciseForm, ExerciseRow } from '../components/Exercises';
+import { alternatives } from '../lib/alternatives';
+import { useAllExercises } from '../lib/exercises';
 
 export default function ExerciseDetail() {
   const { id = '' } = useParams();
@@ -18,7 +20,9 @@ export default function ExerciseDetail() {
   const delCustom = useStore((s) => s.deleteCustomExercise);
   useStore((s) => s.customExercises);
   const [editing, setEditing] = useState(false);
+  const all = useAllExercises();
   const ex = getEx(id);
+  const alts = useMemo(() => alternatives(ex, all, 6), [ex, all]);
   const isMine = ex.custom && id.startsWith('u_');
 
   const history = sessions
@@ -101,6 +105,14 @@ export default function ExerciseDetail() {
           </div>
           {stepsAreEn && <p className="xs muted">{L('Consignes de la base libre, en anglais.', 'Instructions from the open database.')}</p>}
           <ol className="steps small">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+        </section>
+      )}
+
+      {alts.length > 0 && (
+        <section className="col">
+          <h2 className="h2">{L('Alternatives', 'Alternatives')}</h2>
+          <p className="xs muted" style={{ marginTop: -6 }}>{L('Si la machine est prise : même muscle, même mouvement.', 'If the machine is taken: same muscle, same movement.')}</p>
+          <div className="list">{alts.map((a) => <ExerciseRow key={a.id} ex={a} onClick={() => nav(`/exercice/${a.id}`)} right={<span className="tag">{tx(EQUIPMENT[a.eq] ?? a.eq)}</span>} />)}</div>
         </section>
       )}
 

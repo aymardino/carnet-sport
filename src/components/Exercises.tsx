@@ -6,6 +6,7 @@ import { EQUIPMENT, MUSCLE_GROUPS, MUSCLES } from '../lib/labels';
 import { uid, useStore } from '../lib/store';
 import { Icon, Sheet, toast } from './ui';
 import { Thumb } from './Media';
+import { alternatives } from '../lib/alternatives';
 
 export function useExerciseFilter(list: Exercise[]) {
   const [q, setQ] = useState('');
@@ -193,6 +194,32 @@ export function CustomExerciseForm({ onClose, onSaved, initial }: { onClose: () 
         </div></div>
       <label className="field"><span>{L('CONSIGNES (UNE PAR LIGNE)', 'CUES (ONE PER LINE)')}</span><textarea className="input" value={ins} onChange={(e) => setIns(e.target.value)} /></label>
       <button className="btn primary lg block" onClick={submit}>{L('Enregistrer', 'Save')}</button>
+    </Sheet>
+  );
+}
+
+/** Feuille « Alternatives » : exercices équivalents quand le matériel est pris. */
+export function AlternativesSheet({ ex, onClose, onPick, onMore }: { ex: Exercise; onClose: () => void; onPick: (id: string) => void; onMore?: () => void }) {
+  const { L, lang, tx } = useL();
+  const all = useAllExercises();
+  const list = useMemo(() => alternatives(ex, all, 8), [ex, all]);
+  return (
+    <Sheet onClose={onClose}>
+      <div className="row between top">
+        <div className="grow">
+          <h2 className="h2">{L('Alternatives', 'Alternatives')}</h2>
+          <p className="small muted" style={{ marginTop: 2 }}>{L('Même muscle, même mouvement, autre matériel si possible.', 'Same muscle, same movement, other equipment when possible.')}</p>
+        </div>
+        <button className="icon-btn sm" aria-label={L('Fermer', 'Close')} onClick={onClose}><Icon name="close" size={16} /></button>
+      </div>
+      <p className="xs muted">{L('À la place de', 'Instead of')} : <b className="soft">{exName(ex, lang)}</b> ({tx(EQUIPMENT[ex.eq] ?? ex.eq)})</p>
+      <div className="list">
+        {list.map((e) => (
+          <ExerciseRow key={e.id} ex={e} onClick={() => onPick(e.id)} right={<span className="tag">{tx(EQUIPMENT[e.eq] ?? e.eq)}</span>} />
+        ))}
+        {!list.length && <div className="empty small">{L('Pas d\'alternative évidente.', 'No obvious alternative.')}</div>}
+      </div>
+      {onMore && <button className="btn ghost block" onClick={onMore}><Icon name="search" size={18} />{L('Chercher un autre exercice', 'Search another exercise')}</button>}
     </Sheet>
   );
 }

@@ -41,6 +41,8 @@ for x in db:
         'lvl': LVL.get(x.get('level'), 1), 'mode': mode,
         'p': [MUS[m] for m in x['primaryMuscles']], 's': [MUS[m] for m in x['secondaryMuscles']],
         'img': len(x['images']), 'ins': x['instructions'],
+        'f': {'push': 'push', 'pull': 'pull', 'static': 'static'}.get(x.get('force')),
+        'm': {'compound': 'c', 'isolation': 'i'}.get(x.get('mechanic')),
     })
 out.sort(key=lambda e: e['fr'].lower())
 (root / 'src/data/exercises.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

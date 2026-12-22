@@ -33,6 +33,10 @@ export interface Exercise {
   /** photo ajoutée par l'utilisateur (data URL compressée) */
   photo?: string;
   custom?: boolean;
+  /** poussée / tirage / statique */
+  f?: string;
+  /** c = polyarticulaire, i = isolation */
+  m?: string;
 }
 
 export type SessionType = 'muscu' | 'calisthenie' | 'hiit' | 'cardio' | 'mobilite';

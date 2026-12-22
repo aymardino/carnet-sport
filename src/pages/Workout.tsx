@@ -9,7 +9,7 @@ import { freeEntry, parseQuick, sessionSets, sessionVolume } from '../lib/traini
 import { driveAuto } from '../lib/drive';
 import { Icon, NumInput, Sheet, toast } from '../components/ui';
 import { Demo, Thumb } from '../components/Media';
-import { ExercisePicker } from '../components/Exercises';
+import { AlternativesSheet, ExercisePicker } from '../components/Exercises';
 
 /* ---------- Son et vibration de fin de repos ---------- */
 let audio: AudioContext | null = null;
@@ -67,6 +67,7 @@ export default function Workout() {
   const [picker, setPicker] = useState<null | 'add' | 'replace'>(null);
   const [quick, setQuick] = useState('');
   const [menu, setMenu] = useState(false);
+  const [alts, setAlts] = useState(false);
   const chipsRef = useRef<HTMLDivElement>(null);
   useWakeLock();
   useEffect(() => {
@@ -260,6 +261,11 @@ export default function Workout() {
               </div>
               <button className="icon-btn" aria-label={L('Options de l\'exercice', 'Exercise options')} onClick={() => setMenu(true)}><Icon name="list" size={18} /></button>
             </div>
+            {!cardio && (
+              <button className="chip" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => setAlts(true)}>
+                {L('Machine prise ? Alternatives', 'Machine taken? Alternatives')}
+              </button>
+            )}
             {entry.suggestion && (
               <div className="banner" style={{ background: 'var(--card)', padding: '10px 12px' }}>
                 <Icon name={entry.suggestion.includes('+') || entry.suggestion.includes('→') ? 'trophy' : 'sparkle'} size={20} className="accent" />
@@ -376,12 +382,32 @@ export default function Workout() {
           <h2 className="h2">{entry.label ?? exName(getEx(entry.ex), lang)}</h2>
           <Link className="btn lg block" to={`/exercice/${entry.ex}`}><Icon name="list" size={18} />{L('Fiche et historique', 'Details and history')}</Link>
           <a className="btn lg block" href={youtubeUrl(getEx(entry.ex), lang)} target="_blank" rel="noreferrer"><Icon name="video" size={18} />{L('Vidéos de l\'exercice', 'Exercise videos')}</a>
-          <button className="btn lg block" onClick={() => { setMenu(false); setPicker('replace'); }}><Icon name="copy" size={18} />{L('Remplacer (machine prise…)', 'Swap (machine taken…)')}</button>
+          <button className="btn lg block" onClick={() => { setMenu(false); setAlts(true); }}><Icon name="copy" size={18} />{L('Alternatives (machine prise…)', 'Alternatives (machine taken…)')}</button>
+          <button className="btn lg block" onClick={() => { setMenu(false); setPicker('replace'); }}><Icon name="search" size={18} />{L('Remplacer par un autre exercice', 'Swap for another exercise')}</button>
           <button className="btn danger lg block" onClick={() => {
             setMenu(false);
             update((s) => ({ ...s, entries: s.entries.filter((_, k) => k !== cur), cur: Math.min(cur, s.entries.length - 1) }));
           }}><Icon name="trash" size={18} />{L('Retirer de la séance', 'Remove from workout')}</button>
         </Sheet>
+      )}
+
+      {alts && entry && (
+        <AlternativesSheet ex={getEx(entry.ex)} onClose={() => setAlts(false)} onMore={() => { setAlts(false); setPicker('replace'); }}
+          onPick={(id) => {
+            const fresh = freeEntry(id, sessions, lang);
+            const old = active.entries[cur];
+            const doneSets = old.sets.filter((st) => st.done);
+            const left = Math.max(1, old.sets.length - doneSets.length);
+            const repl = { ...fresh, target: old.target, sets: Array.from({ length: left }, () => ({ done: false })), ss: old.ss };
+            if (doneSets.length) {
+              // séries déjà faites : on les garde sur l'exercice d'origine, la suite passe sur l'alternative
+              update((s) => ({ ...s, entries: [...s.entries.slice(0, cur), { ...old, sets: doneSets, ss: false }, repl, ...s.entries.slice(cur + 1)], cur: cur + 1 }));
+            } else {
+              patchEntry(cur, () => repl);
+            }
+            setAlts(false);
+            toast(L(`Remplacé par : ${exName(getEx(id), lang)}`, `Swapped for: ${exName(getEx(id), lang)}`));
+          }} />
       )}
 
       {picker && (
