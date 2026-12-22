@@ -176,6 +176,7 @@ export interface BodyEntry {
 }
 
 export interface Profile {
+  prenom?: string;
   sexe?: 'homme' | 'femme';
   age?: number;
   taille?: number;
@@ -192,6 +193,8 @@ export interface Settings {
   apiKey?: string;
   model: string;
   lastBackup?: number;
+  /** sauvegarde Google Drive */
+  drive?: { enabled: boolean; fileId?: string; lastSync?: number };
   sound: boolean;
   profile: Profile;
 }

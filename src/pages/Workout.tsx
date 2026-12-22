@@ -6,6 +6,7 @@ import { useL, fmtNum } from '../lib/i18n';
 import { exName, getEx, youtubeUrl } from '../lib/exercises';
 import { fmtDuration, fmtSec } from '../lib/dates';
 import { freeEntry, parseQuick, sessionSets, sessionVolume } from '../lib/training';
+import { driveAuto } from '../lib/drive';
 import { Icon, Sheet, toast } from '../components/ui';
 import { Demo, Thumb } from '../components/Media';
 import { ExercisePicker } from '../components/Exercises';
@@ -172,7 +173,10 @@ export default function Workout() {
     const clean: Session = { ...active, entries: active.entries.map((e) => ({ ...e, sets: unfinished ? e.sets.filter((s) => s.done) : e.sets })).filter((e) => e.sets.length), restEnd: undefined, restTotal: undefined, cur: undefined };
     update(() => clean);
     const s = finish();
-    if (s) nav(`/bilan/${s.id}?new=1`, { replace: true });
+    if (s) {
+      nav(`/bilan/${s.id}?new=1`, { replace: true });
+      void driveAuto().then((ok) => ok && toast(L('Sauvegardé sur Google Drive', 'Saved to Google Drive')));
+    }
   };
 
   const restLeft = active.restEnd ? Math.max(0, Math.ceil((active.restEnd - Date.now()) / 1000)) : 0;

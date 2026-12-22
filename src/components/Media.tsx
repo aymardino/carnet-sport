@@ -70,6 +70,19 @@ function Img({ srcs, alt, onFail }: { srcs: string[]; alt: string; onFail: () =>
   return <img src={srcs[i]} alt={alt} loading="lazy" decoding="async" onError={() => (i + 1 < srcs.length ? setI(i + 1) : onFail())} />;
 }
 
+/** Photo de fond (couverture), avec repli sur la source suivante ; rien si aucune ne charge. */
+export function Cover({ ex }: { ex: Exercise }) {
+  const [failed, setFailed] = useState(false);
+  const srcs = photoUrls(ex, 0);
+  if (!srcs.length || failed) return null;
+  return (
+    <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
+      <div style={{ position: 'absolute', inset: 0 }} className="cover-img"><Img srcs={srcs} alt="" onFail={() => setFailed(true)} /></div>
+      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(14,15,18,.55) 0%, rgba(14,15,18,.25) 35%, rgba(14,15,18,.92) 78%, #1a1c21 100%)' }} />
+    </div>
+  );
+}
+
 /** Vignette carrée : photo de l'exercice, sinon carte des muscles. */
 export function Thumb({ ex, size = 56 }: { ex: Exercise; size?: number }) {
   const [failed, setFailed] = useState(false);

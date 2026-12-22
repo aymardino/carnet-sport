@@ -16,6 +16,8 @@ import Summary from './pages/Summary';
 import Progress from './pages/Progress';
 import Settings from './pages/Settings';
 import Coach from './pages/Coach';
+import Onboarding from './pages/Onboarding';
+import { preloadDrive } from './lib/drive';
 
 function Nav() {
   const { L } = useL();
@@ -49,6 +51,9 @@ export default function App() {
   const lang = useStore((s) => s.settings.lang);
   useEffect(() => { document.documentElement.style.setProperty('--accent', accent); }, [accent]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => { preloadDrive(); }, []);
+  const prenom = useStore((s) => s.settings.profile.prenom);
+  if (!prenom) return <><Onboarding /><ToastHost /></>;
   return (
     <HashRouter>
       <ScrollTop />

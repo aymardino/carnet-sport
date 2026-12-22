@@ -176,3 +176,10 @@ ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 11px; background: #fff; transition: transform .15s; }
 .switch input:checked { background: var(--accent); }
 .switch input:checked::after { transform: translateX(18px); }
+.cover-img img { width: 100%; height: 100%; object-fit: cover; }
+.hero { position: relative; border-radius: 24px; overflow: hidden; background: var(--card); min-height: 300px; display: flex; flex-direction: column; justify-content: space-between; }
+.hero > .content { position: relative; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand b { font-family: var(--display); font-size: 22px; letter-spacing: 3px; }
+.glass { background: rgba(14, 15, 18, .72); backdrop-filter: blur(6px); }
+.onb { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 28px 22px calc(var(--safe-b) + 28px); max-width: 480px; margin: 0 auto; }

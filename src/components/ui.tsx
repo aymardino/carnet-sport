@@ -45,6 +45,17 @@ export function Icon({ name, size = 20, stroke = 2, className }: { name: string;
   );
 }
 
+/** Logo Forge : une enclume et une étincelle. */
+export function Logo({ size = 32, bg = true }: { size?: number; bg?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" style={{ flex: 'none' }}>
+      {bg && <rect width="64" height="64" rx="14" fill="#1a1c21" />}
+      <path d="M8 24C14 23 18 23 22 23H55V31H47L43 39H49V48H21V39H27L23 31C16 31 12 28 8 24Z" fill="var(--accent)" />
+      <path d="M47 7l1.7 4.6L53.3 13l-4.6 1.7L47 19l-1.7-4.3L40.7 13l4.6-1.4z" fill="#F2F3F5" />
+    </svg>
+  );
+}
+
 export function TopBar({ title, back = true, right, onBack }: { title?: ReactNode; back?: boolean; right?: ReactNode; onBack?: () => void }) {
   const nav = useNavigate();
   return (

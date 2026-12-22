@@ -4,5 +4,6 @@ dist
 .DS_Store
 # données personnelles : ne jamais les publier
 carnet-sport-*.json
+forge-sauvegarde-*.json
 mon-carnet*.json
 private/

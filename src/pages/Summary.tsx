@@ -30,7 +30,7 @@ export default function Summary() {
     s.end ? `${L('Durée', 'Time')} : ${fmtMinutes(s.end - s.start, lang)}` : '',
     vol ? `${L('Volume', 'Volume')} : ${fmtNum(vol / 1000, lang)} t` : '',
     ...s.entries.map((e) => `• ${e.label ?? exName(getEx(e.ex), lang)} : ${doneSets(e).map((st) => fmtSet(st, getEx(e.ex), lang, e.target?.time)).join(', ')}`),
-    '', L('Noté avec Carnet Sport', 'Logged with Carnet Sport')
+    '', L('Noté avec Forge', 'Logged with Forge')
   ].filter((x) => x !== '').join('\n');
 
   return (

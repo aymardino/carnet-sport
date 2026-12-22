@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EMPTY, useStore } from '../lib/store';
 import { useL } from '../lib/i18n';
 import { askPersist, exportBackup, importBackup } from '../lib/backup';
+import { driveBackup, driveConfigured, driveDisconnect, driveRestore } from '../lib/drive';
 import { fmtDay, fmtSec } from '../lib/dates';
 import { libraryCount } from '../lib/exercises';
 import { Icon, TopBar, toast } from '../components/ui';
@@ -19,6 +20,9 @@ export default function Settings() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [showKey, setShowKey] = useState(false);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
+  const [driveBusy, setDriveBusy] = useState(false);
+  const driveOn = !!st.drive?.enabled;
+  const driveErr = (e: unknown) => toast(e instanceof Error && e.message === 'nofile' ? L('Aucune sauvegarde Forge sur ce Google Drive', 'No Forge backup on this Google Drive') : L('Connexion à Google Drive impossible', 'Could not reach Google Drive'));
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => { void navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(null)); }, []);
 
@@ -27,6 +31,8 @@ export default function Settings() {
       <TopBar title={L('Réglages', 'Settings')} />
 
       <section className="card col">
+        <label className="field"><span>{L('PRÉNOM', 'FIRST NAME')}</span>
+          <input className="input" value={st.profile.prenom ?? ''} onChange={(e) => set({ profile: { ...st.profile, prenom: e.target.value } })} onBlur={(e) => { if (!e.target.value.trim()) set({ profile: { ...st.profile, prenom: st.profile.prenom?.trim() || 'Athlète' } }); }} /></label>
         <h2 className="h3">{L('Langue', 'Language')}</h2>
         <div className="seg">
           <button className={lang === 'fr' ? 'on' : ''} onClick={() => set({ lang: 'fr' })}>Français</button>
@@ -62,7 +68,32 @@ export default function Settings() {
       </section>
 
       <section className="card col">
-        <h2 className="h3">{L('Sauvegarde de tes données', 'Back up your data')}</h2>
+        <h2 className="h3 row"><Icon name="upload" size={18} className="accent" />{L('Sauvegarde automatique Google Drive', 'Automatic Google Drive backup')}</h2>
+        {!driveConfigured() ? (
+          <p className="small muted">{L('Bientôt disponible sur cette version : la connexion Google n\'est pas encore configurée.', 'Coming soon on this version: Google sign-in is not configured yet.')}</p>
+        ) : (
+          <>
+            <p className="small soft">{L('Forge range une sauvegarde dans TON Google Drive après chaque séance (fichier « Forge — sauvegarde.json »). L\'appli ne voit que ce fichier, rien d\'autre dans ton Drive.',
+              'Forge keeps a backup in YOUR Google Drive after every workout (file “Forge — sauvegarde.json”). The app only sees that file, nothing else in your Drive.')}</p>
+            <p className="xs muted">{driveOn ? `${L('Activée', 'On')} · ${L('dernière synchro', 'last sync')} : ${st.drive?.lastSync ? fmtDay(st.drive.lastSync, lang) + ' ' + new Date(st.drive.lastSync).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }) : L('jamais', 'never')}` : L('Désactivée', 'Off')}</p>
+            <button className="btn primary" disabled={driveBusy} onClick={async () => {
+              setDriveBusy(true);
+              try { await driveBackup(!driveOn); toast(L('Sauvegardé sur Google Drive', 'Saved to Google Drive')); } catch (e) { driveErr(e); } finally { setDriveBusy(false); }
+            }}><Icon name="upload" size={18} />{driveOn ? L('Sauvegarder maintenant', 'Back up now') : L('Connecter Google Drive', 'Connect Google Drive')}</button>
+            <div className="row">
+              <button className="btn" style={{ flex: 1 }} disabled={driveBusy} onClick={async () => {
+                if (!window.confirm(L('Remplacer les données de ce téléphone par la sauvegarde Google Drive ?', 'Replace this phone\'s data with the Google Drive backup?'))) return;
+                setDriveBusy(true);
+                try { const r = await driveRestore('replace'); toast(L(`Restauré : ${r.sessions} séances`, `Restored: ${r.sessions} workouts`)); } catch (e) { driveErr(e); } finally { setDriveBusy(false); }
+              }}><Icon name="download" size={18} />{L('Restaurer', 'Restore')}</button>
+              {driveOn && <button className="btn ghost" style={{ flex: 1 }} onClick={() => { driveDisconnect(); toast(L('Google Drive déconnecté', 'Google Drive disconnected')); }}>{L('Déconnecter', 'Disconnect')}</button>}
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="card col">
+        <h2 className="h3">{L('Sauvegarde manuelle (fichier)', 'Manual backup (file)')}</h2>
         <p className="small soft">{L('Tout est enregistré sur ce téléphone, rien sur un serveur. Exporte une sauvegarde de temps en temps (Drive, mail, fichiers…) pour ne rien perdre si tu changes de téléphone.',
           'Everything is stored on this phone, nothing on a server. Export a backup from time to time (Drive, email, files…) so you never lose anything when changing phones.')}</p>
         <p className="xs muted">{counts.s} {L('séances', 'workouts')} · {counts.t} {L('séances perso', 'custom sessions')} · {counts.p} {L('programmes perso', 'custom programs')} · {counts.b} {L('mesures', 'entries')}</p>
@@ -113,7 +144,7 @@ export default function Settings() {
 
       <section className="card col small soft">
         <h2 className="h3" style={{ color: 'var(--text)' }}>{L('À propos', 'About')}</h2>
-        <p>Carnet Sport · v1.0 · {libraryCount()} {L('exercices', 'exercises')}</p>
+        <p>Forge · v1.1 · {libraryCount()} {L('exercices', 'exercises')}</p>
         <p>{L('Gratuit, sans compte, sans publicité. Tes données ne quittent jamais ton téléphone (sauf les appels au coach IA, envoyés à Anthropic avec ta clé).', 'Free, no account, no ads. Your data never leaves your phone (except AI coach requests, sent to Anthropic with your key).')}</p>
         <p className="xs muted">{L('Photos et consignes d\'exercices : free-exercise-db (domaine public). Les conseils de l\'appli ne remplacent pas l\'avis d\'un médecin ou d\'un coach.', 'Exercise photos and instructions: free-exercise-db (public domain). The app\'s advice doesn\'t replace a doctor\'s or coach\'s opinion.')}</p>
       </section>

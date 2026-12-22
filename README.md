@@ -1,6 +1,6 @@
-# Carnet Sport
+# Forge
 
-Suivi de séances de sport, gratuit, sans compte : **tes données restent sur ton téléphone**.
+Forge — suivi de séances de sport, gratuit, sans compte : **tes données restent sur ton téléphone**.
 *Free workout tracker, no account: your data stays on your phone. English version below.*
 
 ## Ce que fait l'appli
@@ -18,8 +18,19 @@ Suivi de séances de sport, gratuit, sans compte : **tes données restent sur to
 
 ## Tes données
 
-Tout est enregistré dans le navigateur du téléphone (IndexedDB). Rien ne part sur un serveur, à part les demandes au coach IA envoyées à Anthropic avec ta clé.
-**Exporte une sauvegarde de temps en temps** (Réglages → Exporter) : elle se range dans Drive, tes mails ou tes fichiers, et se réimporte sur un autre téléphone.
+Pas de compte : au premier lancement, l'appli demande seulement le prénom, gardé sur le téléphone. Chaque personne qui ouvre le lien a donc sa propre appli, vide, sur son propre téléphone.
+Tout est enregistré dans le navigateur du téléphone (IndexedDB). Rien ne part sur un serveur, à part les demandes au coach IA envoyées à Anthropic avec ta clé, et la sauvegarde Google Drive si tu l'actives.
+
+- **Sauvegarde automatique Google Drive** (Réglages) : après chaque séance, un fichier « Forge — sauvegarde.json » est mis à jour dans ton propre Drive. L'appli ne voit que ce fichier (portée `drive.file`).
+- **Sauvegarde manuelle** : Réglages → Exporter, puis Importer sur un autre téléphone.
+
+### Activer Google Drive (une seule fois, gratuit)
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → créer un projet « Forge ».
+2. *API et services → Bibliothèque* → activer **Google Drive API**.
+3. *Écran de consentement OAuth* → type **Externe**, nom « Forge », ton e-mail ; portée `.../auth/drive.file` ; ajoute ton adresse Gmail dans les utilisateurs test (ou publie l'application).
+4. *Identifiants → Créer → ID client OAuth → Application Web* → origines JavaScript autorisées : `https://aymardino.github.io` et `http://localhost:5173`.
+5. Mets l'ID client (`….apps.googleusercontent.com`) dans `.env.production` : `VITE_GOOGLE_CLIENT_ID=…`. Cet identifiant n'est pas un secret.
 
 ## Lancer en local
 
@@ -59,7 +70,7 @@ Traductions françaises : `scripts/noms-fr.txt`. Pour régénérer `src/data/exe
 
 ## English
 
-Carnet Sport is a free, offline-first workout tracker (PWA) in English and French: 922 exercises with photos and muscle maps, 49 ready-made sessions and 16 programs, a session and program builder, an automatic double-progression coach, deload phases, rest timer, body-weight tracking, records, and an AI coach powered by Claude (bring your own Anthropic API key, stored on the device only).
+Forge is a free, offline-first workout tracker (PWA) in English and French: 922 exercises with photos and muscle maps, 49 ready-made sessions and 16 programs, a session and program builder, an automatic double-progression coach, deload phases, rest timer, body-weight tracking, records, and an AI coach powered by Claude (bring your own Anthropic API key, stored on the device only).
 
 Run locally with `npm install && npm run dev`. Deploy for free with GitHub Pages (Settings → Pages → Source: GitHub Actions), Vercel or Netlify (build `npm run build`, output `dist`).
 

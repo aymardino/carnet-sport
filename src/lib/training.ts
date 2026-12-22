@@ -178,6 +178,46 @@ export function suggest(item: TemplateItem, ex: Exercise, last: EntryLog | undef
   };
 }
 
+/* ---------- Conseil du coach du jour ---------- */
+export interface Tip { kind: 'up' | 'more' | 'deload' | 'first' | 'rest'; text: string; ex?: string }
+
+export function coachTip(t: Template | undefined, sessions: Session[], st: Settings, lang: Lang, deload: boolean, rest: boolean): Tip {
+  if (rest) return { kind: 'rest', text: L(lang, 'Jour de repos : marche 30 min, bois de l\'eau et dors bien. C\'est là que le muscle se construit.', 'Rest day: walk 30 min, drink water and sleep well. That\'s when muscle gets built.') };
+  if (!t) return { kind: 'first', text: L(lang, 'Choisis un programme : je te dirai quoi soulever à chaque séance.', 'Pick a program: I\'ll tell you what to lift every session.') };
+  if (deload) return { kind: 'deload', text: L(lang, 'Semaine de décharge : moitié moins de séries, charges −10 %. On recharge les batteries.', 'Deload week: half the sets, weights −10%. Time to recharge.') };
+  let more: Tip | null = null;
+  let any = false;
+  for (const item of t.items) {
+    const ex = getEx(item.ex);
+    const variant = item.label ? tx(item.label, 'fr') : undefined;
+    const last = lastEntry(sessions, item.ex, variant)?.entry;
+    if (!last) continue;
+    any = true;
+    const sug = suggest(item, ex, last, false, st, lang);
+    const name = item.label ? tx(item.label, lang) : (lang === 'en' ? ex.en : ex.fr);
+    const top = Math.max(0, ...doneSets(last).map((s) => s.kg ?? 0));
+    if (sug.kind === 'up' && sug.kg && top) {
+      return { kind: 'up', ex: item.ex, text: L(lang, `${name} : passe à ${kgStr(sug.kg, lang)} kg aujourd'hui (+${kgStr(sug.kg - top, lang)} kg).`, `${name}: go up to ${kgStr(sug.kg, 'en')} kg today (+${kgStr(sug.kg - top, 'en')} kg).`) };
+    }
+    if (!more && sug.kind === 'more' && top) {
+      more = { kind: 'more', ex: item.ex, text: L(lang, `${name} : vise 1 rep de plus à ${kgStr(top, lang)} kg aujourd'hui.`, `${name}: aim for 1 more rep at ${kgStr(top, 'en')} kg today.`) };
+    }
+  }
+  if (more) return more;
+  if (!any) return { kind: 'first', text: L(lang, 'Première fois sur cette séance : note bien tes charges, je te dirai quoi faire la prochaine fois.', 'First time on this session: log your weights and I\'ll tell you what to do next time.') };
+  return { kind: 'more', text: L(lang, 'Mêmes charges que la dernière fois : concentre-toi sur une exécution parfaite.', 'Same weights as last time: focus on perfect form.') };
+}
+
+/** Semaines d'affilée avec au moins une séance (la semaine en cours ne casse pas la série). */
+export function weekStreak(sessions: Session[], now = new Date()) {
+  const weeks = new Set(sessions.map((s) => mondayOf(new Date(s.start)).getTime()));
+  let d = mondayOf(now);
+  if (!weeks.has(d.getTime())) d = addDays(d, -7);
+  let n = 0;
+  while (weeks.has(d.getTime())) { n++; d = addDays(d, -7); }
+  return n;
+}
+
 /* ---------- Construire une séance ---------- */
 export function buildSession(
   t: Template | undefined, opts: { programId?: string; deload?: boolean; phase?: string; sessions: Session[]; settings: Settings; lang: Lang }

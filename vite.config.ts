@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Carnet Sport',
-        short_name: 'Carnet',
-        description: 'Tes séances, tes programmes, ta progression. Données gardées sur ton téléphone.',
+        name: 'Forge',
+        short_name: 'Forge',
+        description: 'Forge : tes séances, tes programmes, ta progression. Gratuit, données gardées sur ton téléphone.',
         lang: 'fr',
         start_url: './',
         scope: './',

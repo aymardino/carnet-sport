@@ -2,7 +2,7 @@ import { useStore, type Data } from './store';
 import { isoDate } from './dates';
 
 export interface BackupFile {
-  app: 'carnet-sport';
+  app: 'forge' | 'carnet-sport';
   version: 1;
   exportedAt: string;
   data: Partial<Data>;
@@ -14,7 +14,7 @@ export function makeBackup(): BackupFile {
   const { apiKey: _omit, ...settings } = s.settings;
   void _omit;
   return {
-    app: 'carnet-sport', version: 1, exportedAt: new Date().toISOString(),
+    app: 'forge', version: 1, exportedAt: new Date().toISOString(),
     data: {
       templates: s.templates, programs: s.programs, sessions: s.sessions, body: s.body,
       customExercises: s.customExercises, activeProgram: s.activeProgram, settings: { ...settings, apiKey: undefined }
@@ -24,7 +24,7 @@ export function makeBackup(): BackupFile {
 
 export async function exportBackup(share: boolean): Promise<'shared' | 'downloaded'> {
   const json = JSON.stringify(makeBackup());
-  const name = `carnet-sport-${isoDate(new Date())}.json`;
+  const name = `forge-sauvegarde-${isoDate(new Date())}.json`;
   const file = new File([json], name, { type: 'application/json' });
   useStore.getState().setSettings({ lastBackup: Date.now() });
   if (share && navigator.canShare?.({ files: [file] })) {
@@ -50,8 +50,12 @@ const byId = <T extends { id: string }>(a: T[] = [], b: T[] = []) => {
 
 /** Importe un fichier : « fusion » ajoute sans rien effacer, « remplacer » écrase tout. */
 export async function importBackup(file: File, mode: 'merge' | 'replace') {
-  const parsed = JSON.parse(await file.text()) as BackupFile;
-  if (parsed?.app !== 'carnet-sport' || !parsed.data) throw new Error('format');
+  return applyBackup(JSON.parse(await file.text()) as BackupFile, mode);
+}
+
+/** Applique une sauvegarde (fichier ou Google Drive). Accepte aussi les fichiers de l'ancienne version « Carnet Sport ». */
+export function applyBackup(parsed: BackupFile, mode: 'merge' | 'replace') {
+  if ((parsed?.app !== 'forge' && parsed?.app !== 'carnet-sport') || !parsed.data) throw new Error('format');
   const d = parsed.data;
   const s = useStore.getState();
   const keepKey = s.settings.apiKey;
@@ -67,7 +71,11 @@ export async function importBackup(file: File, mode: 'merge' | 'replace') {
       sessions: byId(s.sessions, d.sessions).sort((a, b) => a.start - b.start), body: byId(s.body, d.body).sort((a, b) => a.date.localeCompare(b.date)),
       customExercises: byId(s.customExercises, d.customExercises), activeProgram: d.activeProgram ?? s.activeProgram,
       active: s.active,
-      settings: { ...s.settings, ...(d.settings?.targetKg ? { targetKg: d.settings.targetKg } : {}) }
+      settings: {
+        ...s.settings,
+        ...(d.settings?.targetKg ? { targetKg: d.settings.targetKg } : {}),
+        profile: { ...(d.settings?.profile ?? {}), ...s.settings.profile, prenom: s.settings.profile.prenom || d.settings?.profile?.prenom }
+      }
     });
   }
   return {

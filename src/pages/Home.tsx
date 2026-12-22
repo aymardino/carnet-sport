@@ -4,12 +4,13 @@ import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { getEx, getProgram } from '../lib/exercises';
 import { addDays, fmtDay, fmtDuration, fmtLong, fmtMinutes, isoDate, mondayOf, today } from '../lib/dates';
-import { phaseAt, planFor, sessionKm, sessionVolume } from '../lib/training';
+import { coachTip, phaseAt, planFor, sessionKm, sessionVolume, weekStreak } from '../lib/training';
 import { exportBackup } from '../lib/backup';
+import { driveBackup, driveConfigured, driveStale } from '../lib/drive';
 import { useStartWorkout } from '../lib/useStart';
 import { WEEKDAYS } from '../lib/labels';
-import { Icon, Sheet, toast } from '../components/ui';
-import { Thumb } from '../components/Media';
+import { Icon, Logo, Sheet, toast } from '../components/ui';
+import { Cover, Thumb } from '../components/Media';
 
 export default function Home() {
   const { L, tx, lang } = useL();
@@ -50,17 +51,31 @@ export default function Home() {
   const recentBody = body.filter((b) => b.kg && b.date >= isoDate(addDays(now, -7)));
   const avgKg = recentBody.length ? recentBody.reduce((a, b) => a + (b.kg ?? 0), 0) / recentBody.length : null;
 
-  const needBackup = sessions.length > 0 && (!settings.lastBackup || Date.now() - settings.lastBackup > 7 * 86400000);
+  const driveOn = driveConfigured() && !!settings.drive?.enabled;
+  const needBackup = !driveOn && sessions.length > 0 && (!settings.lastBackup || Date.now() - settings.lastBackup > 7 * 86400000);
+  const needSync = driveOn && driveStale();
+  const [syncing, setSyncing] = useState(false);
+  const streak = weekStreak(sessions, now);
+  const tip = coachTip(plan?.template, sessions, settings, lang, phase?.kind === 'decharge', !!plan?.rest);
+  const heroEx = plan?.template?.items[0] ? getEx(plan.template.items[0].ex) : getEx('Barbell_Bench_Press_-_Medium_Grip');
   const showGo = params.get('go') === '1';
 
   return (
     <div className="page">
-      <div className="row between top">
-        <div>
-          <p className="small muted">{fmtLong(now, lang)}</p>
-          <h1 className="h1" style={{ marginTop: 4 }}>{L('Prêt pour ta séance ?', 'Ready to train?')}</h1>
-        </div>
+      <div className="row between">
+        <div className="brand"><Logo size={36} /><b>FORGE</b></div>
         <Link to="/reglages" className="icon-btn" aria-label={L('Réglages', 'Settings')}><Icon name="gear" /></Link>
+      </div>
+      <div className="row between" style={{ alignItems: 'flex-end' }}>
+        <div className="grow">
+          <p className="small muted">{fmtLong(now, lang)}</p>
+          <h1 className="h1" style={{ marginTop: 4 }}>{L(`Salut ${settings.profile.prenom ?? ''}`, `Hi ${settings.profile.prenom ?? ''}`)}</h1>
+        </div>
+        {streak > 0 && (
+          <span className="tag orange" style={{ fontSize: 12, padding: '6px 10px' }} title={L('Semaines d\'affilée avec au moins une séance', 'Weeks in a row with at least one workout')}>
+            <Icon name="flame" size={14} />{streak} {L(streak > 1 ? 'semaines' : 'semaine', streak > 1 ? 'weeks' : 'week')}
+          </span>
+        )}
       </div>
 
       {active && (
@@ -69,6 +84,19 @@ export default function Home() {
           <div className="grow"><p className="h3">{L('Séance en cours', 'Workout in progress')}</p><p className="small">{active.name} · {fmtDuration(Date.now() - active.start)}</p></div>
           <Icon name="next" />
         </Link>
+      )}
+
+      {needSync && (
+        <div className="banner info">
+          <Icon name="upload" size={22} />
+          <div className="grow small">{L('Sauvegarde Google Drive à mettre à jour.', 'Google Drive backup needs updating.')}</div>
+          <button className="btn sm" disabled={syncing} onClick={async () => {
+            setSyncing(true);
+            try { await driveBackup(false); toast(L('Sauvegardé sur Google Drive', 'Saved to Google Drive')); }
+            catch { toast(L('Échec de la sauvegarde Drive', 'Drive backup failed')); }
+            finally { setSyncing(false); }
+          }}>{syncing ? '…' : L('Synchroniser', 'Sync')}</button>
+        </div>
       )}
 
       {needBackup && (
@@ -80,44 +108,60 @@ export default function Home() {
       )}
 
       {program && plan?.template ? (
-        <section className="card" style={{ padding: 0, overflow: 'hidden' }} aria-label={L('Séance du jour', 'Today\'s workout')}>
-          <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="row between">
-              <Link to={`/programme/${program.id}`} className="xs muted ellipsis" style={{ fontWeight: 600 }}>{tx(program.name)}</Link>
-              {phase && <span className={`tag ${phase.kind === 'decharge' ? 'cyan' : phase.kind === 'pause' ? 'orange' : ''}`}>{phase.label} · {L('sem.', 'wk')} {Math.min(phase.week, phase.total)}/{phase.total}</span>}
-            </div>
+        <section className="hero" aria-label={L('Séance du jour', 'Today\'s workout')}>
+          <Cover ex={heroEx} />
+          <div className="content row between" style={{ flexDirection: 'row' }}>
+            <Link to={`/programme/${program.id}`} className="tag glass ellipsis" style={{ maxWidth: '55%', color: 'var(--text)' }}>{tx(program.name)}</Link>
+            {phase && <span className={`tag glass ${phase.kind === 'decharge' ? 'cyan' : phase.kind === 'pause' ? 'orange' : ''}`} style={{ color: phase.kind === 'normal' ? 'var(--text)' : undefined }}>{phase.label} · {L('sem.', 'wk')} {Math.min(phase.week, phase.total)}/{phase.total}</span>}
+          </div>
+          <div className="content">
             <div>
               <p className="tiny accent">{plan.rest ? L(`Repos aujourd'hui · prochaine : ${plan.nextWeekday ? tx(WEEKDAYS[plan.nextWeekday - 1]) : ''}`, `Rest day · next: ${plan.nextWeekday ? tx(WEEKDAYS[plan.nextWeekday - 1]) : ''}`) : L('Séance du jour', 'Today\'s workout')}</p>
-              <h2 className="display" style={{ fontSize: 22, marginTop: 4 }}>{tx(plan.template.name)}</h2>
-              <p className="small muted" style={{ marginTop: 4 }}>{plan.template.items.length} {L('exercices', 'exercises')} · ~{plan.template.duration} min{phase?.kind === 'decharge' ? L(' · semaine de décharge', ' · deload week') : ''}</p>
+              <h2 className="display" style={{ fontSize: 28, lineHeight: 1.1, marginTop: 4 }}>{tx(plan.template.name)}</h2>
+              <p className="small soft" style={{ marginTop: 4 }}>{plan.template.items.length} {L('exercices', 'exercises')} · ~{plan.template.duration} min{phase?.kind === 'decharge' ? L(' · semaine de décharge', ' · deload week') : ''}</p>
             </div>
-            <div className="row" style={{ gap: 8 }}>
-              {plan.template.items.slice(0, 5).map((it, i) => <Thumb key={i} ex={getEx(it.ex)} size={52} />)}
+            <div className="row" style={{ gap: 6 }}>
+              {plan.template.items.slice(1, 6).map((it, i) => <Thumb key={i} ex={getEx(it.ex)} size={40} />)}
             </div>
             <div className="row">
               <button className={`btn lg ${plan.rest ? '' : 'primary'}`} style={{ flex: 1.4 }} onClick={() => start(plan.template, program.id)}>
                 <Icon name="play" size={16} />{plan.rest ? L('Faire quand même', 'Train anyway') : L('Démarrer', 'Start')}
               </button>
-              <Link className="btn lg" style={{ flex: 1 }} to={`/seance/${plan.template.id}?p=${program.id}`}>{L('Aperçu', 'Preview')}</Link>
+              <Link className="btn lg glass" style={{ flex: 1 }} to={`/seance/${plan.template.id}?p=${program.id}`}>{L('Aperçu', 'Preview')}</Link>
             </div>
           </div>
         </section>
       ) : (
-        <section className="card col">
-          <p className="tiny accent">{L('Pour commencer', 'Get started')}</p>
-          <h2 className="display" style={{ fontSize: 22 }}>{L('Choisis ton programme', 'Pick your program')}</h2>
-          <p className="small muted">{L('16 programmes prêts à l\'emploi, ou un programme sur mesure généré par le coach IA.', '16 ready-made programs, or a tailor-made plan from the AI coach.')}</p>
-          <div className="row">
-            <Link to="/seances" className="btn primary" style={{ flex: 1 }}>{L('Voir les programmes', 'Browse programs')}</Link>
-            <Link to="/coach" className="btn" style={{ flex: 1 }}><Icon name="sparkle" size={18} />{L('Coach IA', 'AI coach')}</Link>
+        <section className="hero">
+          <Cover ex={heroEx} />
+          <div className="content" />
+          <div className="content">
+            <p className="tiny accent">{L('Pour commencer', 'Get started')}</p>
+            <h2 className="display" style={{ fontSize: 28, lineHeight: 1.1 }}>{L('Choisis ton programme', 'Pick your program')}</h2>
+            <p className="small soft">{L('16 programmes prêts à l\'emploi, ou un programme sur mesure généré par le coach IA.', '16 ready-made programs, or a tailor-made plan from the AI coach.')}</p>
+            <div className="row">
+              <Link to="/seances" className="btn primary lg" style={{ flex: 1.3 }}>{L('Voir les programmes', 'Browse programs')}</Link>
+              <Link to="/coach" className="btn lg glass" style={{ flex: 1 }}><Icon name="sparkle" size={18} />{L('Coach IA', 'AI coach')}</Link>
+            </div>
           </div>
         </section>
       )}
 
+      <section className="card row top" aria-label={L('Conseil du coach', 'Coach tip')}>
+        <span className="icon-btn sm" style={{ background: tip.kind === 'up' ? 'var(--accent)' : 'var(--card2)', color: tip.kind === 'up' ? 'var(--on-accent)' : 'var(--accent)' }}>
+          <Icon name={tip.kind === 'up' ? 'trophy' : tip.kind === 'rest' ? 'timer' : 'sparkle'} size={18} />
+        </span>
+        <div className="grow">
+          <p className="tiny muted">{L('Conseil du coach', 'Coach tip')}</p>
+          <p className="small" style={{ marginTop: 3 }}>{tip.text}</p>
+        </div>
+        {tip.ex && <Link to={`/exercice/${tip.ex}`} className="icon-btn sm" style={{ background: 'none' }} aria-label={L('Voir l\'exercice', 'See exercise')}><Icon name="next" size={18} /></Link>}
+      </section>
+
       <section className="card" aria-label={L('Cette semaine', 'This week')}>
         <div className="row between" style={{ marginBottom: 12 }}>
           <h2 className="h3">{L('Cette semaine', 'This week')}</h2>
-          <span className="small muted">{weekSessions.length}{program ? ` / ${program.perWeek}` : ''} {L('séances', 'workouts')}</span>
+          <span className="small muted">{weekSessions.length}{program ? ` / ${program.perWeek}` : ''} {L(weekSessions.length > 1 || program ? 'séances' : 'séance', weekSessions.length === 1 && !program ? 'workout' : 'workouts')}</span>
         </div>
         <div className="wk">
           {week.map((d) => (
