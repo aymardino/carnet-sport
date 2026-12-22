@@ -1,0 +1,62 @@
+import { useMemo } from 'react';
+import type { Exercise, Lang, Program, Template } from '../types';
+import { CUSTOM_EXERCISES } from '../data/custom';
+import { BUILTIN_PROGRAMS, BUILTIN_TEMPLATES } from '../data/library';
+import { useStore } from './store';
+
+let LIB: Exercise[] = [];
+let BY_ID = new Map<string, Exercise>();
+
+/** Appelé au démarrage avec la base d'exercices (chargée à part pour un démarrage rapide). */
+export function setLibrary(list: Exercise[]) {
+  LIB = [...list, ...CUSTOM_EXERCISES];
+  BY_ID = new Map(LIB.map((e) => [e.id, e]));
+}
+
+const UNKNOWN = (id: string): Exercise => ({
+  id, fr: id, en: id, cat: 'muscu', eq: 'autre', lvl: 1, mode: 'charge', p: [], s: [], img: 0, ins: []
+});
+
+export function getEx(id: string): Exercise {
+  const custom = useStore.getState().customExercises.find((e) => e.id === id);
+  return custom ?? BY_ID.get(id) ?? UNKNOWN(id);
+}
+
+export const exName = (e: Exercise, lang: Lang) => (lang === 'en' ? e.en : e.fr);
+
+export function useAllExercises(): Exercise[] {
+  const custom = useStore((s) => s.customExercises);
+  return useMemo(() => [...custom, ...LIB], [custom]);
+}
+
+const CDN = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/';
+const RAW = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+export const photoUrls = (e: Exercise, n = 0): string[] =>
+  e.photo ? [e.photo] : e.img > n ? [`${CDN}${e.id}/${n}.jpg`, `${RAW}${e.id}/${n}.jpg`] : [];
+
+export const youtubeUrl = (e: Exercise, lang: Lang) => {
+  if (e.video) return e.video;
+  const q = lang === 'en' ? `${e.yt ?? e.en} exercise form` : `${e.fr} exécution technique`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+};
+
+/** recherche insensible aux accents et à la casse */
+export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function useTemplates(): Template[] {
+  const mine = useStore((s) => s.templates);
+  return useMemo(() => [...BUILTIN_TEMPLATES, ...mine], [mine]);
+}
+export function usePrograms(): Program[] {
+  const mine = useStore((s) => s.programs);
+  return useMemo(() => [...mine, ...BUILTIN_PROGRAMS], [mine]);
+}
+export function getTemplate(id: string | undefined): Template | undefined {
+  if (!id) return undefined;
+  return useStore.getState().templates.find((t) => t.id === id) ?? BUILTIN_TEMPLATES.find((t) => t.id === id);
+}
+export function getProgram(id: string | undefined): Program | undefined {
+  if (!id) return undefined;
+  return useStore.getState().programs.find((p) => p.id === id) ?? BUILTIN_PROGRAMS.find((p) => p.id === id);
+}
+export const libraryCount = () => LIB.length;

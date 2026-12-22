@@ -1,0 +1,133 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+const P: Record<string, ReactNode> = {
+  home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+  dumbbell: <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />,
+  chart: <path d="M4 20V11M10 20V5M16 20v-7M21 20H3" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  back: <path d="M15 18l-6-6 6-6" />,
+  next: <path d="M9 6l6 6-6 6" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>,
+  play: <path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none" />,
+  pause: <path d="M8 5v14M16 5v14" />,
+  edit: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></>,
+  trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>,
+  gear: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
+  video: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3z" /></>,
+  sparkle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />,
+  scale: <><rect x="3" y="4" width="18" height="17" rx="3" /><path d="M8.5 10a3.5 3.5 0 0 1 7 0M12 10l1.5-2" /></>,
+  timer: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9.5 2h5" /></>,
+  pulse: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+  flame: <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.3 3 2.5 3-1-2.5-.5-5.5 0-8z" />,
+  download: <path d="M12 4v11M7 10l5 5 5-5M4 20h16" />,
+  upload: <path d="M12 20V9M7 14l5-5 5 5M4 4h16" />,
+  share: <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.5M8.2 13.2l7.6 4.5" /></>,
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  trophy: <><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M10 15h4M9 20h6M12 13v7" /></>,
+  list: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>
+};
+
+export function Icon({ name, size = 20, stroke = 2, className }: { name: string; size?: number; stroke?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} style={{ flex: 'none' }}>
+      {P[name]}
+    </svg>
+  );
+}
+
+export function TopBar({ title, back = true, right, onBack }: { title?: ReactNode; back?: boolean; right?: ReactNode; onBack?: () => void }) {
+  const nav = useNavigate();
+  return (
+    <div className="topbar">
+      {back ? (
+        <button className="icon-btn" aria-label="Retour" onClick={() => (onBack ? onBack() : window.history.length > 1 ? nav(-1) : nav('/'))}>
+          <Icon name="back" />
+        </button>
+      ) : <span style={{ width: 44 }} />}
+      <div className="title ellipsis">{title}</div>
+      {right ?? <span style={{ width: 44 }} />}
+    </div>
+  );
+}
+
+export function Ring({ pct, size = 52, label, color = 'var(--accent)' }: { pct: number; size?: number; label?: ReactNode; color?: string }) {
+  const r = size / 2 - 5;
+  const c = 2 * Math.PI * r;
+  return (
+    <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
+      <svg width={size} height={size} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" strokeWidth={5} />
+        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round"
+          strokeDasharray={`${(c * Math.min(100, pct)) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />}
+      </svg>
+      <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{label}</span>
+    </div>
+  );
+}
+
+export function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+  return (
+    <div className="sheet-bg" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>{children}</div>
+    </div>
+  );
+}
+
+let toastSetter: ((m: string | null) => void) | null = null;
+export const toast = (m: string) => toastSetter?.(m);
+export function ToastHost() {
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { toastSetter = setMsg; return () => { toastSetter = null; }; }, []);
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(null), 2600);
+    return () => clearTimeout(t);
+  }, [msg]);
+  return msg ? <div className="toast" role="status">{msg}</div> : null;
+}
+
+/** Courbe simple en SVG */
+export function LineChart({ points, height = 120, color = 'var(--accent)', fmt = (v: number) => String(Math.round(v)) }:
+  { points: { x: number; y: number; label?: string }[]; height?: number; color?: string; fmt?: (v: number) => string }) {
+  if (points.length < 2) return null;
+  const W = 320;
+  const H = height;
+  const ys = points.map((p) => p.y);
+  let lo = Math.min(...ys);
+  let hi = Math.max(...ys);
+  if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.15;
+  lo -= pad; hi += pad;
+  const xs = points.map((p) => p.x);
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs) || x0 + 1;
+  const px = (x: number) => 8 + ((x - x0) / (x1 - x0 || 1)) * (W - 16);
+  const py = (y: number) => H - 18 - ((y - lo) / (hi - lo)) * (H - 30);
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${px(p.x).toFixed(1)} ${py(p.y).toFixed(1)}`).join(' ');
+  const last = points[points.length - 1];
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${fmt(points[0].y)} → ${fmt(last.y)}`}>
+      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={(H - 18) * f + 6} y2={(H - 18) * f + 6} stroke="var(--line)" strokeWidth="1" />)}
+      <path d={d} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      {points.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r={i === points.length - 1 ? 4.5 : 2.5} fill={color} />)}
+      <text x="4" y={H - 3} fontSize="10" fill="var(--muted)">{points[0].label}</text>
+      <text x={W - 4} y={H - 3} fontSize="10" fill="var(--muted)" textAnchor="end">{last.label}</text>
+      <text x={Math.min(W - 4, px(last.x))} y={Math.max(12, py(last.y) - 9)} fontSize="11" fontWeight="700" fill="var(--text)" textAnchor="end">{fmt(last.y)}</text>
+    </svg>
+  );
+}

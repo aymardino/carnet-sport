@@ -1,0 +1,8 @@
+node_modules
+dist
+*.local
+.DS_Store
+# données personnelles : ne jamais les publier
+carnet-sport-*.json
+mon-carnet*.json
+private/

@@ -1,0 +1,396 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import type { EntryLog, Session, SetLog } from '../types';
+import { useStore } from '../lib/store';
+import { useL, fmtNum } from '../lib/i18n';
+import { exName, getEx, youtubeUrl } from '../lib/exercises';
+import { fmtDuration, fmtSec } from '../lib/dates';
+import { freeEntry, parseQuick, sessionSets, sessionVolume } from '../lib/training';
+import { Icon, Sheet, toast } from '../components/ui';
+import { Demo, Thumb } from '../components/Media';
+import { ExercisePicker } from '../components/Exercises';
+
+/* ---------- Son et vibration de fin de repos ---------- */
+let audio: AudioContext | null = null;
+const unlockAudio = () => {
+  try {
+    audio ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    if (audio.state === 'suspended') void audio.resume();
+  } catch { /* pas de son */ }
+};
+function beep() {
+  if (!audio) return;
+  const t = audio.currentTime;
+  [0, 0.25, 0.5].forEach((d, i) => {
+    const o = audio!.createOscillator();
+    const g = audio!.createGain();
+    o.frequency.value = i === 2 ? 1320 : 880;
+    g.gain.setValueAtTime(0.0001, t + d);
+    g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.18);
+    o.connect(g).connect(audio!.destination);
+    o.start(t + d);
+    o.stop(t + d + 0.2);
+  });
+}
+
+/** Garde l'écran allumé pendant la séance. */
+function useWakeLock() {
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const req = async () => {
+      try { lock = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* non supporté */ }
+    };
+    void req();
+    const onVis = () => { if (document.visibilityState === 'visible') void req(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { document.removeEventListener('visibilitychange', onVis); void lock?.release().catch(() => undefined); };
+  }, []);
+}
+
+const num = (v: string) => {
+  const x = Number(v.replace(',', '.'));
+  return v.trim() === '' || !Number.isFinite(x) ? undefined : x;
+};
+
+export default function Workout() {
+  const { L, tx, lang } = useL();
+  const nav = useNavigate();
+  const active = useStore((s) => s.active);
+  const sessions = useStore((s) => s.sessions);
+  const settings = useStore((s) => s.settings);
+  const update = useStore((s) => s.updateActive);
+  const finish = useStore((s) => s.finishActive);
+  const cancel = useStore((s) => s.cancelActive);
+  const [, tick] = useState(0);
+  const [picker, setPicker] = useState<null | 'add' | 'replace'>(null);
+  const [quick, setQuick] = useState('');
+  const [menu, setMenu] = useState(false);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  useWakeLock();
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // fin du repos : son + vibration
+  const restEnd = active?.restEnd;
+  useEffect(() => {
+    if (!restEnd) return;
+    const ms = restEnd - Date.now();
+    const t = setTimeout(() => {
+      if (settings.sound) beep();
+      navigator.vibrate?.([250, 120, 250]);
+      update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }));
+    }, Math.max(0, ms));
+    return () => clearTimeout(t);
+  }, [restEnd, settings.sound, update]);
+
+  const hasWarmup = !!active?.warmup.length;
+  const cur = active?.cur ?? (hasWarmup ? -1 : 0);
+  useEffect(() => {
+    chipsRef.current?.querySelector('[data-on="1"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [cur]);
+
+  if (!active) {
+    return (
+      <div className="page no-nav">
+        <div className="empty col" style={{ alignItems: 'center' }}>
+          <p>{L('Aucune séance en cours.', 'No workout in progress.')}</p>
+          <Link to="/" className="btn primary">{L('Retour à l\'accueil', 'Back home')}</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const setCur = (i: number) => { setQuick(''); update((s) => ({ ...s, cur: i })); };
+  const finishIdx = active.entries.length;
+  const entry: EntryLog | undefined = cur >= 0 && cur < finishIdx ? active.entries[cur] : undefined;
+  const totalSets = active.entries.reduce((n, e) => n + e.sets.length, 0);
+  const doneCount = sessionSets(active);
+
+  const patchEntry = (i: number, fn: (e: EntryLog) => EntryLog) =>
+    update((s) => ({ ...s, entries: s.entries.map((e, k) => (k === i ? fn(e) : e)) }));
+  const patchSet = (i: number, j: number, p: Partial<SetLog>) =>
+    patchEntry(i, (e) => ({ ...e, sets: e.sets.map((st, k) => (k === j ? { ...st, ...p } : st)) }));
+
+  const startRest = (sec: number) => {
+    if (sec <= 0) return;
+    update((s) => ({ ...s, restEnd: Date.now() + sec * 1000, restTotal: sec }));
+  };
+
+  const toggleDone = (i: number, j: number) => {
+    unlockAudio();
+    const e = active.entries[i];
+    const st = e.sets[j];
+    const ex = getEx(e.ex);
+    if (st.done) { patchSet(i, j, { done: false }); return; }
+    const time = e.target?.time || ex.mode === 'duree';
+    const fill: Partial<SetLog> = { done: true };
+    if (ex.mode === 'cardio') {
+      if (st.sec == null) fill.sec = (e.hint?.reps?.[j] ?? e.target?.max ?? 20) * 60;
+    } else if (time) {
+      if (st.sec == null) fill.sec = e.hint?.reps?.[j] ?? e.target?.max ?? 30;
+    } else {
+      if (st.reps == null) fill.reps = e.hint?.reps?.[j] ?? e.target?.max ?? 10;
+      if (st.kg == null && e.hint?.kg) fill.kg = e.hint.kg;
+    }
+    patchSet(i, j, fill);
+    const remaining = e.sets.filter((x, k) => !x.done && k !== j).length;
+    const prevSs = i > 0 && active.entries[i - 1].ss;
+    if (e.ss && i + 1 < finishIdx) {
+      toast(L(`Enchaîne : ${exName(getEx(active.entries[i + 1].ex), lang)}`, `Next up: ${exName(getEx(active.entries[i + 1].ex), lang)}`));
+      setCur(i + 1);
+      return;
+    }
+    startRest(e.target?.rest ?? settings.rest);
+    if (prevSs && active.entries[i - 1].sets.some((x) => !x.done)) setCur(i - 1);
+    else if (!remaining) toast(L('Exercice terminé', 'Exercise done'));
+  };
+
+  const applyQuick = () => {
+    if (!entry) return;
+    const parsed = parseQuick(quick);
+    if (!parsed.length) { toast(L('Format : 80 x 6, 80 x 5…', 'Format: 80 x 6, 80 x 5…')); return; }
+    patchEntry(cur, (e) => {
+      const sets = e.sets.slice();
+      let k = sets.findIndex((s) => !s.done);
+      if (k < 0) k = sets.length;
+      for (const p of parsed) {
+        sets[k] = { ...(sets[k] ?? {}), ...p, done: true };
+        k++;
+      }
+      return { ...e, sets };
+    });
+    setQuick('');
+    startRest(entry.target?.rest ?? settings.rest);
+  };
+
+  const finishWorkout = () => {
+    const unfinished = active.entries.some((e) => e.sets.some((s) => !s.done));
+    if (!doneCount && !window.confirm(L('Aucune série validée. Enregistrer quand même ?', 'No sets logged. Save anyway?'))) return;
+    const clean: Session = { ...active, entries: active.entries.map((e) => ({ ...e, sets: unfinished ? e.sets.filter((s) => s.done) : e.sets })).filter((e) => e.sets.length), restEnd: undefined, restTotal: undefined, cur: undefined };
+    update(() => clean);
+    const s = finish();
+    if (s) nav(`/bilan/${s.id}?new=1`, { replace: true });
+  };
+
+  const restLeft = active.restEnd ? Math.max(0, Math.ceil((active.restEnd - Date.now()) / 1000)) : 0;
+
+  return (
+    <div className="page no-nav" style={{ paddingBottom: active.restEnd ? 120 : 40 }}>
+      <div className="topbar">
+        <button className="icon-btn" aria-label={L('Accueil (la séance continue)', 'Home (workout keeps running)')} onClick={() => nav('/')}><Icon name="back" /></button>
+        <div className="title">
+          <p className="xs muted ellipsis" style={{ fontWeight: 500 }}>{active.name}{active.deload ? L(' · décharge', ' · deload') : ''}</p>
+          <p className="display num" style={{ fontSize: 20 }}>{fmtDuration(Date.now() - active.start)}</p>
+        </div>
+        <button className="btn sm" style={{ color: 'var(--accent)' }} onClick={() => setCur(finishIdx)}>{L('Terminer', 'Finish')}</button>
+      </div>
+
+      <div className="col tight">
+        <div className="row between xs muted"><span>{cur < 0 ? L('Échauffement', 'Warm-up') : cur < finishIdx ? `${L('Exercice', 'Exercise')} ${cur + 1} / ${finishIdx}` : L('Fin de séance', 'Wrap-up')}</span><span>{doneCount} / {totalSets} {L('séries', 'sets')}</span></div>
+        <div className="progress"><div style={{ width: `${totalSets ? (100 * doneCount) / totalSets : 0}%` }} /></div>
+      </div>
+
+      <div className="chips" ref={chipsRef}>
+        {hasWarmup && <button data-on={cur === -1 ? 1 : 0} className={`chip ${cur === -1 ? 'on' : ''}`} onClick={() => setCur(-1)}>{L('Échauffement', 'Warm-up')}</button>}
+        {active.entries.map((e, i) => {
+          const done = e.sets.length > 0 && e.sets.every((s) => s.done);
+          return (
+            <button key={i} data-on={cur === i ? 1 : 0} className={`chip ${cur === i ? 'on' : ''}`} onClick={() => setCur(i)} style={done && cur !== i ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined}>
+              {done ? '✓ ' : ''}{i + 1}. {(e.label ?? exName(getEx(e.ex), lang)).slice(0, 22)}
+            </button>
+          );
+        })}
+        <button className="chip" onClick={() => setPicker('add')}>+ {L('Exercice', 'Exercise')}</button>
+        <button data-on={cur === finishIdx ? 1 : 0} className={`chip ${cur === finishIdx ? 'on' : ''}`} onClick={() => setCur(finishIdx)}>{L('Fin', 'Finish')}</button>
+      </div>
+
+      {/* ---------- Échauffement ---------- */}
+      {cur === -1 && (
+        <section className="col">
+          <h1 className="h1">{L('Échauffement', 'Warm-up')}</h1>
+          <p className="small muted">{L('5 minutes pour préparer les articulations. Coche au fur et à mesure.', '5 minutes to prepare your joints. Tick as you go.')}</p>
+          <div className="list">
+            {active.warmup.map((w, i) => {
+              const ex = getEx(w.ex);
+              const key = `${i}`;
+              const on = active.warmupDone.includes(key);
+              return (
+                <div key={i} className={`card link ${on ? 'outline-accent' : ''}`} style={{ padding: 8 }}>
+                  <button className="row grow" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', gap: 12 }}
+                    onClick={() => update((s) => ({ ...s, warmupDone: on ? s.warmupDone.filter((x) => x !== key) : [...s.warmupDone, key] }))}>
+                    <Thumb ex={ex} size={52} />
+                    <div className="grow"><p className="h3 clamp2">{exName(ex, lang)}</p><p className="xs muted">{tx(w.dose)}</p></div>
+                    <span className={`check ${on ? 'on' : ''}`} style={{ width: 36, height: 36, borderRadius: 18 }}><Icon name="check" size={16} stroke={3} /></span>
+                  </button>
+                  <a className="icon-btn sm" href={youtubeUrl(ex, lang)} target="_blank" rel="noreferrer" aria-label={L('Vidéo', 'Video')}><Icon name="video" size={18} /></a>
+                </div>
+              );
+            })}
+          </div>
+          <button className="btn primary lg block" onClick={() => setCur(0)}>{L('C\'est parti', 'Let\'s go')}<Icon name="next" size={18} /></button>
+        </section>
+      )}
+
+      {/* ---------- Exercice ---------- */}
+      {entry && (() => {
+        const ex = getEx(entry.ex);
+        const time = entry.target?.time || ex.mode === 'duree';
+        const cardio = ex.mode === 'cardio';
+        const pdc = ex.mode === 'pdc';
+        const prevSs = cur > 0 && active.entries[cur - 1].ss;
+        const allDone = entry.sets.length > 0 && entry.sets.every((s) => s.done);
+        const cols = cardio ? ['MIN', 'KM', 'RPE'] : time ? [L('+KG', '+KG'), 'SEC', 'RPE'] : [pdc ? '+KG' : 'KG', L('RÉPS', 'REPS'), 'RPE'];
+        return (
+          <section className="col" style={{ gap: 14 }}>
+            <Demo ex={ex} label={exName(ex, lang)} />
+            <div className="row top between">
+              <div className="grow">
+                {(entry.ss || prevSs) && <span className="tiny accent">Superset {entry.ss ? L('→ enchaîne avec le suivant', '→ go straight to the next one') : L('← avec le précédent', '← with the previous one')}</span>}
+                <h1 className="display" style={{ fontSize: 24, lineHeight: 1.15 }}>{entry.label ?? exName(ex, lang)}</h1>
+                <p className="small muted" style={{ marginTop: 2 }}>
+                  {entry.target ? `${entry.target.sets} × ${entry.target.min === entry.target.max ? entry.target.max : `${entry.target.min}-${entry.target.max}`}${time ? ' s' : cardio ? ' min' : ''} · ${L('repos', 'rest')} ${fmtSec(entry.target.rest)}` : L('Exercice ajouté', 'Added exercise')}
+                </p>
+              </div>
+              <button className="icon-btn" aria-label={L('Options de l\'exercice', 'Exercise options')} onClick={() => setMenu(true)}><Icon name="list" size={18} /></button>
+            </div>
+            {entry.suggestion && (
+              <div className="banner" style={{ background: 'var(--card)', padding: '10px 12px' }}>
+                <Icon name={entry.suggestion.includes('+') || entry.suggestion.includes('→') ? 'trophy' : 'sparkle'} size={20} className="accent" />
+                <p className="small">{entry.suggestion}</p>
+              </div>
+            )}
+            {entry.tip && <p className="small soft">{L('Consigne', 'Cue')} : {entry.tip}</p>}
+
+            {!cardio && !time && (
+              <div className="row">
+                <input className="input" style={{ height: 42 }} value={quick} onChange={(e) => setQuick(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && applyQuick()} placeholder={L('Saisie rapide : 80 x 6, 80 x 5…', 'Quick entry: 80 x 6, 80 x 5…')} aria-label={L('Saisie rapide', 'Quick entry')} />
+                <button className="btn sm" style={{ height: 42 }} onClick={applyQuick} disabled={!quick.trim()}>OK</button>
+              </div>
+            )}
+
+            <div className="card col" style={{ gap: 6, padding: 10 }}>
+              <div className="setrow head"><span>#</span><span>{L('PRÉC.', 'PREV')}</span>{cols.map((c) => <span key={c} style={{ textAlign: 'center' }}>{c}</span>)}<span /></div>
+              {entry.sets.map((st, j) => {
+                const ph = entry.hint;
+                const phReps = ph?.reps?.[j];
+                return (
+                  <div key={j} className="setrow" style={{ opacity: st.done ? 0.75 : 1 }}>
+                    <span className="display" style={{ textAlign: 'center', fontWeight: 700 }}>{j + 1}</span>
+                    <span className="xs muted ellipsis">{ph?.prev?.[j] ?? '—'}</span>
+                    {cardio ? (
+                      <>
+                        <input className="cell" inputMode="decimal" aria-label="Minutes" placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec != null ? String(Math.round(st.sec / 60)) : ''} onChange={(e) => patchSet(cur, j, { sec: num(e.target.value) != null ? num(e.target.value)! * 60 : undefined })} />
+                        <input className="cell" inputMode="decimal" aria-label="Km" placeholder="—" value={st.km ?? ''} onChange={(e) => patchSet(cur, j, { km: num(e.target.value) })} />
+                      </>
+                    ) : time ? (
+                      <>
+                        <input className="cell" inputMode="decimal" aria-label="Kg" placeholder="—" value={st.kg ?? ''} onChange={(e) => patchSet(cur, j, { kg: num(e.target.value) })} />
+                        <input className="cell" inputMode="numeric" aria-label={L('Secondes', 'Seconds')} placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec ?? ''} onChange={(e) => patchSet(cur, j, { sec: num(e.target.value) })} />
+                      </>
+                    ) : (
+                      <>
+                        <input className="cell" inputMode="decimal" aria-label="Kg" placeholder={ph?.kg != null ? fmtNum(ph.kg, lang, 2) : '—'} value={st.kg ?? ''} onChange={(e) => patchSet(cur, j, { kg: num(e.target.value) })} />
+                        <input className="cell" inputMode="numeric" aria-label={L('Répétitions', 'Reps')} placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.reps ?? ''} onChange={(e) => patchSet(cur, j, { reps: num(e.target.value) })} />
+                      </>
+                    )}
+                    <select className="cell" aria-label="RPE" value={st.rpe ?? ''} onChange={(e) => patchSet(cur, j, { rpe: num(e.target.value) })} style={{ padding: 0, appearance: 'none', textAlignLast: 'center' }}>
+                      <option value="">—</option>
+                      {[6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                    <button className={`check ${st.done ? 'on' : ''}`} aria-label={st.done ? L('Annuler la série', 'Undo set') : L('Valider la série', 'Complete set')} aria-pressed={st.done} onClick={() => toggleDone(cur, j)}>
+                      <Icon name="check" size={18} stroke={3} />
+                    </button>
+                  </div>
+                );
+              })}
+              <div className="row" style={{ marginTop: 4 }}>
+                <button className="btn sm ghost" style={{ flex: 1 }} onClick={() => patchEntry(cur, (e) => ({ ...e, sets: [...e.sets, { done: false }] }))}>+ {L('Série', 'Set')}</button>
+                <button className="btn sm ghost" style={{ flex: 1 }} disabled={entry.sets.length <= 1} onClick={() => patchEntry(cur, (e) => {
+                  const k = e.sets.map((s) => s.done).lastIndexOf(false);
+                  return { ...e, sets: e.sets.filter((_, idx) => idx !== (k >= 0 ? k : e.sets.length - 1)) };
+                })}>− {L('Série', 'Set')}</button>
+              </div>
+            </div>
+            <p className="xs muted">{L('Les valeurs grisées sont proposées : appuie sur ✓ pour les valider telles quelles.', 'Greyed values are suggestions: tap ✓ to accept them as they are.')}</p>
+
+            <input className="input" value={entry.note ?? ''} placeholder={L('Note : sensation, douleur, réglage…', 'Note: feeling, pain, machine setting…')}
+              onChange={(e) => patchEntry(cur, (x) => ({ ...x, note: e.target.value }))} aria-label={L('Note de l\'exercice', 'Exercise note')} />
+
+            <div className="row">
+              <button className="btn lg" style={{ flex: 1 }} disabled={cur <= (hasWarmup ? -1 : 0)} onClick={() => setCur(cur - 1)}><Icon name="back" size={18} />{L('Précédent', 'Previous')}</button>
+              <button className={`btn lg ${allDone ? 'primary' : ''}`} style={{ flex: 1.3 }} onClick={() => setCur(cur + 1)}>{cur + 1 < finishIdx ? L('Suivant', 'Next') : L('Terminer', 'Finish')}<Icon name="next" size={18} /></button>
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* ---------- Fin ---------- */}
+      {cur >= finishIdx && (
+        <section className="col">
+          <h1 className="h1">{L('Fin de séance', 'Wrap-up')}</h1>
+          <div className="grid3">
+            <div className="card stat"><div className="v">{doneCount}</div><div className="l">{L('séries', 'sets')}</div></div>
+            <div className="card stat"><div className="v">{fmtNum(sessionVolume(active) / 1000, lang)} t</div><div className="l">{L('volume', 'volume')}</div></div>
+            <div className="card stat"><div className="v num">{fmtDuration(Date.now() - active.start)}</div><div className="l">{L('durée', 'time')}</div></div>
+          </div>
+          {active.entries.some((e) => e.sets.some((s) => !s.done)) && <p className="small muted">{L('Les séries non validées ne seront pas enregistrées.', 'Unchecked sets won\'t be saved.')}</p>}
+          {active.cardioAfter !== undefined && (
+            <label className="field"><span>{L('CARDIO APRÈS LA SÉANCE (MIN)', 'CARDIO AFTER THE SESSION (MIN)')}</span>
+              <input className="input" inputMode="numeric" value={active.cardioMin ?? ''} placeholder={active.cardioAfter ? '20-30' : '0'} onChange={(e) => update((s) => ({ ...s, cardioMin: num(e.target.value) }))} /></label>
+          )}
+          <div className="field"><span>{L('DIFFICULTÉ RESSENTIE (RPE)', 'HOW HARD WAS IT (RPE)')}</span>
+            <div className="chips wrap">
+              {[5, 6, 7, 8, 9, 10].map((r) => <button key={r} className={`chip ${active.rpe === r ? 'on' : ''}`} style={{ minWidth: 44 }} onClick={() => update((s) => ({ ...s, rpe: r }))}>{r}</button>)}
+            </div></div>
+          <label className="field"><span>NOTES</span>
+            <textarea className="input" value={active.notes ?? ''} onChange={(e) => update((s) => ({ ...s, notes: e.target.value }))} placeholder={L('Série en plus, douleur, sensations…', 'Extra set, pain, how you felt…')} /></label>
+          <button className="btn primary lg block" onClick={finishWorkout}><Icon name="check" size={18} stroke={3} />{L('Terminer et enregistrer', 'Finish and save')}</button>
+          <button className="btn danger block" onClick={() => { if (window.confirm(L('Abandonner cette séance ? Rien ne sera enregistré.', 'Discard this workout? Nothing will be saved.'))) { cancel(); nav('/'); } }}>{L('Abandonner la séance', 'Discard workout')}</button>
+        </section>
+      )}
+
+      {/* ---------- Repos ---------- */}
+      {active.restEnd && (
+        <div className="timer-bar" role="timer" aria-live="off">
+          <div className="grow">
+            <p className="tiny muted">{L('Repos', 'Rest')}</p>
+            <p className="display num" style={{ fontSize: 26 }}>{fmtSec(restLeft).replace(' s', '')}<span className="small muted">{restLeft < 60 ? ' s' : ''}</span></p>
+            <div className="progress" style={{ marginTop: 4 }}><div style={{ width: `${active.restTotal ? (100 * restLeft) / active.restTotal : 0}%` }} /></div>
+          </div>
+          <button className="btn sm" onClick={() => update((s) => ({ ...s, restEnd: Math.max(Date.now() + 1000, (s.restEnd ?? 0) - 15000) }))}>−15</button>
+          <button className="btn sm" onClick={() => update((s) => ({ ...s, restEnd: (s.restEnd ?? Date.now()) + 15000, restTotal: (s.restTotal ?? 0) + 15 }))}>+15</button>
+          <button className="btn sm primary" onClick={() => update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }))}>{L('Passer', 'Skip')}</button>
+        </div>
+      )}
+
+      {menu && entry && (
+        <Sheet onClose={() => setMenu(false)}>
+          <h2 className="h2">{entry.label ?? exName(getEx(entry.ex), lang)}</h2>
+          <Link className="btn lg block" to={`/exercice/${entry.ex}`}><Icon name="list" size={18} />{L('Fiche et historique', 'Details and history')}</Link>
+          <a className="btn lg block" href={youtubeUrl(getEx(entry.ex), lang)} target="_blank" rel="noreferrer"><Icon name="video" size={18} />{L('Vidéos de l\'exercice', 'Exercise videos')}</a>
+          <button className="btn lg block" onClick={() => { setMenu(false); setPicker('replace'); }}><Icon name="copy" size={18} />{L('Remplacer (machine prise…)', 'Swap (machine taken…)')}</button>
+          <button className="btn danger lg block" onClick={() => {
+            setMenu(false);
+            update((s) => ({ ...s, entries: s.entries.filter((_, k) => k !== cur), cur: Math.min(cur, s.entries.length - 1) }));
+          }}><Icon name="trash" size={18} />{L('Retirer de la séance', 'Remove from workout')}</button>
+        </Sheet>
+      )}
+
+      {picker && (
+        <ExercisePicker single={picker === 'replace'} onClose={() => setPicker(null)} onPick={(ids) => {
+          if (picker === 'replace' && entry) {
+            const fresh = freeEntry(ids[0], sessions, lang);
+            patchEntry(cur, (e) => ({ ...fresh, target: e.target, sets: e.sets.map(() => ({ done: false })), ss: e.ss, suggestion: undefined }));
+          } else {
+            update((s) => ({ ...s, entries: [...s.entries, ...ids.map((id) => freeEntry(id, sessions, lang))], cur: s.entries.length }));
+          }
+          setPicker(null);
+        }} />
+      )}
+    </div>
+  );
+}

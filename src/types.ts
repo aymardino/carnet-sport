@@ -1,0 +1,197 @@
+/** Texte bilingue (contenu prédéfini) ou simple chaîne (contenu créé par l'utilisateur). */
+export type Txt = string | { fr: string; en: string };
+export type Lang = 'fr' | 'en';
+
+export type MuscleCode =
+  | 'pecs' | 'epaules' | 'abdos' | 'quadriceps' | 'ischios' | 'triceps' | 'biceps' | 'dorsaux'
+  | 'milieu_dos' | 'lombaires' | 'trapezes' | 'mollets' | 'avantbras' | 'fessiers'
+  | 'adducteurs' | 'abducteurs' | 'cou';
+
+/** charge = poids × reps · pdc = reps (lest optionnel) · duree = secondes · cardio = minutes (+ km) */
+export type Mode = 'charge' | 'pdc' | 'duree' | 'cardio';
+
+export interface Exercise {
+  id: string;
+  fr: string;
+  en: string;
+  cat: string;
+  eq: string;
+  lvl: number;
+  mode: Mode;
+  p: MuscleCode[];
+  s: MuscleCode[];
+  /** nombre de photos dans la base libre (0 ou 2) */
+  img: number;
+  /** consignes (anglais, base libre) */
+  ins: string[];
+  /** consignes en français (exercices ajoutés à la main) */
+  insFr?: string[];
+  /** recherche YouTube conseillée */
+  yt?: string;
+  /** lien vidéo choisi par l'utilisateur */
+  video?: string;
+  /** photo ajoutée par l'utilisateur (data URL compressée) */
+  photo?: string;
+  custom?: boolean;
+}
+
+export type SessionType = 'muscu' | 'calisthenie' | 'hiit' | 'cardio' | 'mobilite';
+export type Place = 'salle' | 'maison' | 'exterieur';
+
+export interface TemplateItem {
+  ex: string;
+  sets: number;
+  /** reps mini (ou secondes si time, minutes si cardio) */
+  min: number;
+  max: number;
+  /** repos en secondes */
+  rest: number;
+  kg?: number;
+  note?: Txt;
+  /** nom affiché à la place du nom de l'exercice (ex. « Développé couché pause 1 s ») */
+  label?: Txt;
+  /** enchaîné avec l'exercice suivant (superset) */
+  ss?: boolean;
+  /** objectif en secondes plutôt qu'en répétitions */
+  time?: boolean;
+}
+
+export interface WarmupItem {
+  ex: string;
+  dose: Txt;
+}
+
+export interface Template {
+  id: string;
+  name: Txt;
+  type: SessionType;
+  place: Place;
+  level: number;
+  /** durée estimée (min) */
+  duration: number;
+  desc?: Txt;
+  warmup: WarmupItem[];
+  items: TemplateItem[];
+  cardioAfter?: boolean;
+  builtin?: boolean;
+  createdAt?: number;
+}
+
+export type PhaseKind = 'normal' | 'decharge' | 'pause';
+
+export interface CycleBlock {
+  label: Txt;
+  kind: PhaseKind;
+  weeks: number;
+}
+
+export type Goal = 'seche' | 'masse' | 'force' | 'forme' | 'endurance' | 'mobilite';
+
+export interface ProgramDay {
+  templateId: string;
+  /** 1 = lundi … 7 = dimanche (facultatif) */
+  weekday?: number;
+}
+
+export interface Program {
+  id: string;
+  name: Txt;
+  desc: Txt;
+  goal: Goal;
+  level: number;
+  place: Place;
+  perWeek: number;
+  days: ProgramDay[];
+  /** enchaînement des phases (décharge, pause…) */
+  cycle?: CycleBlock[];
+  tips?: Txt[];
+  builtin?: boolean;
+  ai?: boolean;
+  createdAt?: number;
+}
+
+export interface ActiveProgram {
+  id: string;
+  /** lundi de la 1re semaine, AAAA-MM-JJ */
+  start: string;
+  /** libellés de phases personnalisés (remplacent ceux du cycle, semaine par semaine) */
+  labels?: string[];
+}
+
+export interface SetLog {
+  kg?: number;
+  reps?: number;
+  sec?: number;
+  km?: number;
+  rpe?: number;
+  done: boolean;
+}
+
+export interface EntryLog {
+  ex: string;
+  label?: string;
+  target?: { sets: number; min: number; max: number; kg?: number; time?: boolean; rest: number };
+  suggestion?: string;
+  /** valeurs proposées (affichées en gris, validées d'un appui sur ✓) */
+  hint?: { kg?: number; reps?: number[]; prev?: string[] };
+  sets: SetLog[];
+  /** variante (libellé FR du modèle) : distingue « développé couché » et « développé couché pause » */
+  variant?: string;
+  /** consigne du modèle de séance */
+  tip?: string;
+  /** note de l'utilisateur */
+  note?: string;
+  ss?: boolean;
+}
+
+export interface Session {
+  id: string;
+  name: string;
+  templateId?: string;
+  programId?: string;
+  start: number;
+  end?: number;
+  warmup: WarmupItem[];
+  warmupDone: string[];
+  entries: EntryLog[];
+  cardioAfter?: boolean;
+  cardioMin?: number;
+  notes?: string;
+  rpe?: number;
+  deload?: boolean;
+  phase?: string;
+  /** importée depuis un carnet (historique) */
+  imported?: boolean;
+  /** étape affichée pendant la séance (-1 = échauffement) */
+  cur?: number;
+  restEnd?: number;
+  restTotal?: number;
+}
+
+export interface BodyEntry {
+  id: string;
+  date: string;
+  kg?: number;
+  waist?: number;
+}
+
+export interface Profile {
+  sexe?: 'homme' | 'femme';
+  age?: number;
+  taille?: number;
+  poids?: number;
+}
+
+export interface Settings {
+  lang: Lang;
+  accent: string;
+  rest: number;
+  incBarre: number;
+  incHalteres: number;
+  targetKg?: number;
+  apiKey?: string;
+  model: string;
+  lastBackup?: number;
+  sound: boolean;
+  profile: Profile;
+}

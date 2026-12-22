@@ -1,0 +1,66 @@
+# Carnet Sport
+
+Suivi de séances de sport, gratuit, sans compte : **tes données restent sur ton téléphone**.
+*Free workout tracker, no account: your data stays on your phone. English version below.*
+
+## Ce que fait l'appli
+
+- **922 exercices** en français et en anglais, avec photos (démo animée en 2 positions), muscles travaillés (carte du corps), consignes et lien vers les vidéos YouTube.
+- **49 séances et 16 programmes prêts à l'emploi** : Sèche 5 jours, Push Pull Legs, Haut/Bas, Full body débutant, Force 5×5, Split 5 jours, Spécial bras, Fessiers, Maison haltères, Calisthénie, Tractions & dips, Kettlebell, HIIT, Course 5 km, Abdos, Mobilité.
+- **Créateur de séances et de programmes** : exercices, séries, fourchettes de répétitions, charges, repos, supersets, échauffement, jours de la semaine, phases.
+- **Coach de progression automatique** (double progression) : toutes les séries en haut de la fourchette → l'appli propose la charge suivante ; sinon, elle vise une répétition de plus.
+- **Phases intégrées** : décharge (séries ÷ 2, charges −10 %), pause régime, calendrier des semaines.
+- **Séance en cours** : saisie rapide « 80 x 6 », valeurs proposées validées d'un appui, chrono de repos avec son et vibration, écran toujours allumé, remplacement d'exercice, RPE, notes.
+- **Suivi du corps** : pesées, moyenne par semaine, écart, tour de taille, objectif de poids.
+- **Records et historique** : 1RM estimé, meilleure série, courbes par exercice.
+- **Coach IA (Claude)** : génère un programme complet à partir de ton profil, de ton objectif et de ton matériel.
+- **Hors ligne** et installable sur l'écran d'accueil (PWA). Français / anglais.
+
+## Tes données
+
+Tout est enregistré dans le navigateur du téléphone (IndexedDB). Rien ne part sur un serveur, à part les demandes au coach IA envoyées à Anthropic avec ta clé.
+**Exporte une sauvegarde de temps en temps** (Réglages → Exporter) : elle se range dans Drive, tes mails ou tes fichiers, et se réimporte sur un autre téléphone.
+
+## Lancer en local
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # version de production dans dist/
+```
+
+## Déployer gratuitement
+
+L'appli est un site statique : aucun serveur à payer.
+
+**GitHub Pages (déjà configuré)**
+1. Sur GitHub : *Settings → Pages → Build and deployment → Source : GitHub Actions*.
+2. Chaque `git push` sur `main` publie l'appli sur `https://<ton-pseudo>.github.io/carnet-sport/`.
+
+**Vercel ou Netlify** (marche aussi avec un dépôt privé)
+- Importer le dépôt, commande de build `npm run build`, dossier publié `dist`.
+
+**Installer sur le téléphone**
+- Android (Chrome) : ouvrir le lien → menu ⋮ → *Installer l'application*.
+- iPhone (Safari) : bouton Partager → *Sur l'écran d'accueil*.
+
+## Coach IA et clé API
+
+La clé API Anthropic se colle dans **Réglages → Coach IA**. Elle reste sur le téléphone et n'est jamais exportée.
+⚠️ Ne mets **jamais** de clé dans le code : le dépôt est public.
+Pour ouvrir le coach IA à d'autres personnes sans partager ta clé, il faudra un petit relais (par exemple un Cloudflare Worker gratuit) qui garde la clé secrète et limite le nombre d'appels.
+
+## Données d'exercices
+
+Photos et consignes en anglais : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense, voir `scripts/free-exercise-db.LICENSE`).
+Traductions françaises : `scripts/noms-fr.txt`. Pour régénérer `src/data/exercises.json` : `npm run data`.
+
+---
+
+## English
+
+Carnet Sport is a free, offline-first workout tracker (PWA) in English and French: 922 exercises with photos and muscle maps, 49 ready-made sessions and 16 programs, a session and program builder, an automatic double-progression coach, deload phases, rest timer, body-weight tracking, records, and an AI coach powered by Claude (bring your own Anthropic API key, stored on the device only).
+
+Run locally with `npm install && npm run dev`. Deploy for free with GitHub Pages (Settings → Pages → Source: GitHub Actions), Vercel or Netlify (build `npm run build`, output `dist`).
+
+All data stays in the browser on your device. Export a backup from Settings from time to time.
