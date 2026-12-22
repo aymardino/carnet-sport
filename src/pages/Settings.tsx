@@ -3,6 +3,7 @@ import { EMPTY, useStore } from '../lib/store';
 import { useL } from '../lib/i18n';
 import { askPersist, exportBackup, importBackup } from '../lib/backup';
 import { driveBackup, driveConfigured, driveDisconnect, driveRestore } from '../lib/drive';
+import { askNotif, beep, notifGranted, notifSupported, ringRest, unlockAudio } from '../lib/restAlarm';
 import { fmtDay, fmtSec } from '../lib/dates';
 import { libraryCount } from '../lib/exercises';
 import { Icon, TopBar, toast } from '../components/ui';
@@ -21,6 +22,7 @@ export default function Settings() {
   const [showKey, setShowKey] = useState(false);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [driveBusy, setDriveBusy] = useState(false);
+  const [notif, setNotif] = useState(notifGranted());
   const driveOn = !!st.drive?.enabled;
   const driveErr = (e: unknown) => toast(e instanceof Error && e.message === 'nofile' ? L('Aucune sauvegarde Forge sur ce Google Drive', 'No Forge backup on this Google Drive') : L('Connexion à Google Drive impossible', 'Could not reach Google Drive'));
   const file = useRef<HTMLInputElement>(null);
@@ -63,7 +65,20 @@ export default function Settings() {
               {[1, 1.5, 2, 2.5].map((r) => <option key={r} value={r}>{r} kg</option>)}
             </select></label>
         </div>
-        <label className="switch small"><span>{L('Son à la fin du repos', 'Sound when rest ends')}</span><input type="checkbox" checked={st.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
+        <label className="switch small"><span>{L('Sonnerie à la fin du repos', 'Sound when rest ends')}</span><input type="checkbox" checked={st.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
+        <label className="switch small"><span>{L('Notification si le téléphone est verrouillé', 'Notification when the phone is locked')}</span>
+          <input type="checkbox" checked={notif} disabled={!notifSupported()} onChange={async (e) => {
+            if (!e.target.checked) { toast(L('Pour couper les notifications : réglages du téléphone → Applications → Chrome (ou Forge) → Notifications.', 'To turn notifications off: phone settings → Apps → Chrome (or Forge) → Notifications.')); return; }
+            const ok = await askNotif();
+            setNotif(ok);
+            set({ notifAsked: true });
+            if (!ok) toast(L('Refusé : autorise les notifications de Chrome dans les réglages du téléphone.', 'Denied: allow Chrome notifications in your phone settings.'));
+          }} /></label>
+        <div className="row">
+          <button className="btn sm" style={{ flex: 1 }} onClick={() => { unlockAudio(); beep(); navigator.vibrate?.([300, 150, 300]); }}><Icon name="timer" size={16} />{L('Tester la sonnerie', 'Test the sound')}</button>
+          <button className="btn sm" style={{ flex: 1 }} disabled={!notif} onClick={() => { unlockAudio(); toast(L('Verrouille ton téléphone : notification dans 8 s', 'Lock your phone: notification in 8 s')); setTimeout(() => ringRest(L('test', 'test')), 8000); }}>{L('Tester verrouillé', 'Test locked')}</button>
+        </div>
+        <p className="xs muted">{L('Pas de son ? Monte le volume multimédia. Sur certains téléphones (Xiaomi, Samsung…), désactive l\'optimisation de batterie pour Chrome, sinon Android peut retarder l\'alarme quand l\'écran est éteint.', 'No sound? Turn up the media volume. On some phones (Xiaomi, Samsung…), turn off battery optimisation for Chrome, otherwise Android may delay the alarm when the screen is off.')}</p>
         <p className="xs muted">{L('Les incréments servent au coach de progression : quand toutes tes séries atteignent le haut de la fourchette, il ajoute cette charge.', 'Increments feed the progression coach: when every set hits the top of the rep range, it adds this weight.')}</p>
       </section>
 

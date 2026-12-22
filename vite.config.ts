@@ -32,6 +32,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
+        importScripts: ['sw-notif.js'],
         runtimeCaching: [
           {
             // Photos des exercices (free-exercise-db) : gardées en cache pour l'usage hors ligne.

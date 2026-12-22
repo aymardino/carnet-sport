@@ -7,33 +7,10 @@ import { exName, getEx, youtubeUrl } from '../lib/exercises';
 import { fmtDuration, fmtSec } from '../lib/dates';
 import { freeEntry, parseQuick, sessionSets, sessionVolume } from '../lib/training';
 import { driveAuto } from '../lib/drive';
+import { askNotif, notifSupported, unlockAudio } from '../lib/restAlarm';
 import { Icon, NumInput, Sheet, toast } from '../components/ui';
 import { Demo, Thumb } from '../components/Media';
 import { AlternativesSheet, ExercisePicker } from '../components/Exercises';
-
-/* ---------- Son et vibration de fin de repos ---------- */
-let audio: AudioContext | null = null;
-const unlockAudio = () => {
-  try {
-    audio ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (audio.state === 'suspended') void audio.resume();
-  } catch { /* pas de son */ }
-};
-function beep() {
-  if (!audio) return;
-  const t = audio.currentTime;
-  [0, 0.25, 0.5].forEach((d, i) => {
-    const o = audio!.createOscillator();
-    const g = audio!.createGain();
-    o.frequency.value = i === 2 ? 1320 : 880;
-    g.gain.setValueAtTime(0.0001, t + d);
-    g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.18);
-    o.connect(g).connect(audio!.destination);
-    o.start(t + d);
-    o.stop(t + d + 0.2);
-  });
-}
 
 /** Garde l'écran allumé pendant la séance. */
 function useWakeLock() {
@@ -63,6 +40,7 @@ export default function Workout() {
   const update = useStore((s) => s.updateActive);
   const finish = useStore((s) => s.finishActive);
   const cancel = useStore((s) => s.cancelActive);
+  const setSettings = useStore((s) => s.setSettings);
   const [, tick] = useState(0);
   const [picker, setPicker] = useState<null | 'add' | 'replace'>(null);
   const [quick, setQuick] = useState('');
@@ -74,19 +52,6 @@ export default function Workout() {
     const t = setInterval(() => tick((x) => x + 1), 1000);
     return () => clearInterval(t);
   }, []);
-
-  // fin du repos : son + vibration
-  const restEnd = active?.restEnd;
-  useEffect(() => {
-    if (!restEnd) return;
-    const ms = restEnd - Date.now();
-    const t = setTimeout(() => {
-      if (settings.sound) beep();
-      navigator.vibrate?.([250, 120, 250]);
-      update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }));
-    }, Math.max(0, ms));
-    return () => clearTimeout(t);
-  }, [restEnd, settings.sound, update]);
 
   const hasWarmup = !!active?.warmup.length;
   const cur = active?.cur ?? (hasWarmup ? -1 : 0);
@@ -117,6 +82,7 @@ export default function Workout() {
     patchEntry(i, (e) => ({ ...e, sets: e.sets.map((st, k) => (k === j ? { ...st, ...p } : st)) }));
 
   const startRest = (sec: number) => {
+    unlockAudio();
     if (sec <= 0) return;
     update((s) => ({ ...s, restEnd: Date.now() + sec * 1000, restTotal: sec }));
   };
@@ -183,7 +149,7 @@ export default function Workout() {
   const restLeft = active.restEnd ? Math.max(0, Math.ceil((active.restEnd - Date.now()) / 1000)) : 0;
 
   return (
-    <div className="page no-nav" style={{ paddingBottom: active.restEnd ? 120 : 40 }}>
+    <div className="page no-nav" style={{ paddingBottom: active.restEnd ? 120 : 40 }} onPointerDown={unlockAudio}>
       <div className="topbar">
         <button className="icon-btn" aria-label={L('Accueil (la séance continue)', 'Home (workout keeps running)')} onClick={() => nav('/')}><Icon name="back" /></button>
         <div className="title">
@@ -192,6 +158,15 @@ export default function Workout() {
         </div>
         <button className="btn sm" style={{ color: 'var(--accent)' }} onClick={() => setCur(finishIdx)}>{L('Terminer', 'Finish')}</button>
       </div>
+
+      {notifSupported() && !settings.notifAsked && typeof Notification !== 'undefined' && Notification.permission === 'default' && (
+        <div className="banner info small">
+          <Icon name="timer" size={20} />
+          <span className="grow">{L('Sois prévenu de la fin du repos même téléphone verrouillé.', 'Get the end-of-rest alert even when your phone is locked.')}</span>
+          <button className="btn sm primary" onClick={async () => { const ok = await askNotif(); setSettings({ notifAsked: true }); toast(ok ? L('Notifications activées', 'Notifications on') : L('Notifications refusées', 'Notifications declined')); }}>{L('Activer', 'Turn on')}</button>
+          <button className="btn sm" onClick={() => setSettings({ notifAsked: true })} aria-label={L('Plus tard', 'Later')}><Icon name="close" size={14} /></button>
+        </div>
+      )}
 
       <div className="col tight">
         <div className="row between xs muted"><span>{cur < 0 ? L('Échauffement', 'Warm-up') : cur < finishIdx ? `${L('Exercice', 'Exercise')} ${cur + 1} / ${finishIdx}` : L('Fin de séance', 'Wrap-up')}</span><span>{doneCount} / {totalSets} {L('séries', 'sets')}</span></div>

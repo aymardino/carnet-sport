@@ -18,6 +18,9 @@ import Settings from './pages/Settings';
 import Coach from './pages/Coach';
 import Onboarding from './pages/Onboarding';
 import { preloadDrive } from './lib/drive';
+import { clearRestNotif, ringRest } from './lib/restAlarm';
+import { exName, getEx } from './lib/exercises';
+import { toast } from './components/ui';
 
 function Nav() {
   const { L } = useL();
@@ -40,6 +43,36 @@ function Nav() {
   );
 }
 
+/** Surveille le chrono de repos où que l'on soit dans l'appli (et en arrière-plan). */
+function RestWatcher() {
+  const restEnd = useStore((s) => s.active?.restEnd);
+  const update = useStore((s) => s.updateActive);
+  useEffect(() => {
+    if (!restEnd) return;
+    let done = false;
+    const fire = () => {
+      const st = useStore.getState();
+      const a = st.active;
+      if (done || !a || a.restEnd !== restEnd) return;
+      done = true;
+      const e = a.entries[a.cur ?? 0] ?? a.entries.find((x) => x.sets.some((s) => !s.done));
+      const next = e ? (e.label ?? exName(getEx(e.ex), st.settings.lang)) : undefined;
+      ringRest(next);
+      update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }));
+      if (document.visibilityState === 'visible') toast(st.settings.lang === 'en' ? 'Rest is over: next set!' : 'Repos terminé : série suivante !');
+    };
+    const t = setTimeout(fire, Math.max(0, restEnd - Date.now()));
+    const onVis = () => {
+      if (document.visibilityState !== 'visible') return;
+      void clearRestNotif();
+      if (Date.now() >= restEnd) fire();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVis); };
+  }, [restEnd, update]);
+  return null;
+}
+
 function ScrollTop() {
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
@@ -57,6 +90,7 @@ export default function App() {
   return (
     <HashRouter>
       <ScrollTop />
+      <RestWatcher />
       <div className="app">
         <Routes>
           <Route path="/" element={<Home />} />

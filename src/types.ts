@@ -200,5 +200,7 @@ export interface Settings {
   /** sauvegarde Google Drive */
   drive?: { enabled: boolean; fileId?: string; lastSync?: number };
   sound: boolean;
+  /** la question des notifications a déjà été posée */
+  notifAsked?: boolean;
   profile: Profile;
 }
