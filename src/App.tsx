@@ -21,6 +21,7 @@ import Nutrition from './pages/Nutrition';
 import AddFood from './pages/AddFood';
 import NutritionGoals from './pages/NutritionGoals';
 import MealPlan from './pages/MealPlan';
+import AddWorkout from './pages/AddWorkout';
 import { preloadDrive } from './lib/drive';
 import { clearRestNotif, ringRest } from './lib/restAlarm';
 import { exName, getEx } from './lib/exercises';
@@ -30,7 +31,7 @@ function Nav() {
   const { L } = useL();
   const loc = useLocation();
   const active = useStore((s) => s.active);
-  const hide = ['/entrainement', '/creer', '/nouveau-programme', '/coach', '/nutrition/'].some((p) => loc.pathname.startsWith(p));
+  const hide = ['/entrainement', '/creer', '/nouveau-programme', '/coach', '/nutrition/', '/ajouter'].some((p) => loc.pathname.startsWith(p));
   if (hide) return null;
   const inWorkouts = ['/seances', '/seance/', '/programme/', '/exercice'].some((p) => loc.pathname.startsWith(p));
   return (
@@ -113,6 +114,7 @@ export default function App() {
           <Route path="/progres" element={<Progress />} />
           <Route path="/reglages" element={<Settings />} />
           <Route path="/coach" element={<Coach />} />
+          <Route path="/ajouter" element={<AddWorkout />} />
           <Route path="/nutrition" element={<Nutrition />} />
           <Route path="/nutrition/ajouter" element={<AddFood />} />
           <Route path="/nutrition/objectifs" element={<NutritionGoals />} />

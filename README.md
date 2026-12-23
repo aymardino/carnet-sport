@@ -7,7 +7,9 @@ Forge — suivi de séances de sport, gratuit, sans compte : **tes données rest
 
 - **922 exercices** en français et en anglais, avec photos (démo animée en 2 positions), muscles travaillés (carte du corps), consignes et lien vers les vidéos YouTube.
 - **49 séances et 16 programmes prêts à l'emploi** : Sèche 5 jours, Push Pull Legs, Haut/Bas, Full body débutant, Force 5×5, Split 5 jours, Spécial bras, Fessiers, Maison haltères, Calisthénie, Tractions & dips, Kettlebell, HIIT, Course 5 km, Abdos, Mobilité.
+- **Onglet Séances = tes entraînements** : ton programme, tes programmes et tes séances. « Ajouter un entraînement » : choisis un objectif (sèche, muscle, force…), une zone (bras, pecs, jambes…) ou un style (HIIT, poids du corps, maison), puis ton niveau, et l'appli propose les programmes et séances adaptés.
 - **Créateur de séances et de programmes** : exercices, séries, fourchettes de répétitions, charges, repos, supersets, échauffement, jours de la semaine, phases.
+- **Séance ratée ? Rattrapage** : une séance de la semaine pas faite est proposée le jour suivant et la semaine se décale (désactivable dans les Réglages). Bouton « Ma semaine » pour choisir une autre séance.
 - **Coach de progression automatique** (double progression) : toutes les séries en haut de la fourchette → l'appli propose la charge suivante ; sinon, elle vise une répétition de plus.
 - **Phases intégrées** : décharge (séries ÷ 2, charges −10 %), pause régime, calendrier des semaines.
 - **Séance en cours** : saisie rapide « 80 x 6 », valeurs proposées validées d'un appui, chrono de repos avec son et vibration, écran toujours allumé, remplacement d'exercice, RPE, notes.

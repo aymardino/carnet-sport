@@ -162,6 +162,7 @@ textarea.input { height: auto; min-height: 80px; padding: 11px 13px; resize: ver
 .dot { width: 30px; height: 30px; border-radius: 15px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; }
 .dot.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .dot.today { border-color: var(--accent); }
+.dot.late { border-color: var(--orange); border-style: dashed; }
 
 .phase-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .phase-cell { border-radius: 10px; padding: 6px 4px; text-align: center; font-size: 10px; font-weight: 700; background: var(--card2); color: var(--soft); }

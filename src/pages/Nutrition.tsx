@@ -4,7 +4,7 @@ import type { Food, FoodLog, MealKey } from '../types';
 import { uid, useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { addDays, fmtLong, isoDate, parseIso, today } from '../lib/dates';
-import { MEALS, MEAL_ICON, MEAL_SPLIT, REVIEW_STEP, fmtKcal, mealLabel, refWeight, sum, targetsFor, weeklyReview } from '../lib/nutrition';
+import { MEALS, MEAL_ICON, MEAL_SPLIT, REVIEW_STEP, waterGoal, fmtKcal, mealLabel, refWeight, sum, targetsFor, weeklyReview } from '../lib/nutrition';
 import { Icon, Sheet, toast } from '../components/ui';
 import { KcalRing, MacroBars, QuantitySheet } from '../components/Nutri';
 import { BASE_FOODS } from '../data/foods';
@@ -44,8 +44,8 @@ export default function Nutrition() {
   const eaten = sum(logs);
   const t = targetsFor(d);
   const isToday = date === today();
-  const review = nutri && isToday ? weeklyReview(nutri, body) : null;
-  const waterGoal = nutri ? Math.round((refWeight(nutri, body) * 35) / 250) * 250 : 2000;
+  const review = nutri && isToday && nutri.autoAdjust !== false ? weeklyReview(nutri, body) : null;
+  const wGoal = waterGoal(nutri, nutri ? refWeight(nutri, body) : 70);
   const go = (n: number) => setParams({ d: isoDate(addDays(d, n)) }, { replace: true });
 
   return (
@@ -130,9 +130,9 @@ export default function Nutrition() {
       <section className="card col">
         <div className="row between">
           <div className="row"><Icon name="drop" size={20} className="accent" /><span className="h3">{L('Eau', 'Water')}</span></div>
-          <span className="small muted num">{fmtNum(water / 1000, lang, 2)} / {fmtNum(waterGoal / 1000, lang, 1)} L</span>
+          <span className="small muted num">{fmtNum(water / 1000, lang, 2)} / {fmtNum(wGoal / 1000, lang, 1)} L</span>
         </div>
-        <div className="progress"><div style={{ width: `${Math.min(100, (100 * water) / waterGoal)}%`, background: 'var(--cyan)' }} /></div>
+        <div className="progress"><div style={{ width: `${Math.min(100, (100 * water) / wGoal)}%`, background: 'var(--cyan)' }} /></div>
         <div className="row">
           <button className="btn sm" style={{ flex: 1 }} onClick={() => setWater(date, water - 250)} disabled={!water}>− 250 ml</button>
           <button className="btn sm primary" style={{ flex: 1 }} onClick={() => setWater(date, water + 250)}>+ {L('1 verre (250 ml)', '1 glass (250 ml)')}</button>

@@ -6,6 +6,7 @@ import { useL } from '../lib/i18n';
 import { getEx, getTemplate, norm, usePrograms, useTemplates } from '../lib/exercises';
 import { GOALS, LEVELS, PLACES, TYPES } from '../lib/labels';
 import { Icon } from '../components/ui';
+import { dayPlan } from '../lib/training';
 import { Thumb } from '../components/Media';
 
 function ProgramCard({ p, active }: { p: Program; active: boolean }) {
@@ -46,14 +47,86 @@ export function TemplateCard({ t, right }: { t: Template; right?: React.ReactNod
   );
 }
 
+function Mine() {
+  const { L, tx } = useL();
+  const programs = usePrograms();
+  const templates = useTemplates();
+  const saved = useStore((s) => s.saved);
+  const customProgs = useStore((s) => s.programs);
+  const customTpls = useStore((s) => s.templates);
+  const activeId = useStore((s) => s.activeProgram?.id);
+  const toggleSaved = useStore((s) => s.toggleSaved);
+  const active = programs.find((p) => p.id === activeId);
+  const sessions = useStore((s) => s.sessions);
+  const catchUp = useStore((s) => s.settings.catchUp !== false);
+  const week = active ? dayPlan(active, sessions, new Date(), catchUp) : null;
+  const myProgs = [...customProgs, ...programs.filter((p) => p.builtin && saved.includes(p.id))].filter((p, i, a) => p.id !== activeId && a.findIndex((x) => x.id === p.id) === i);
+  const myTpls = [...customTpls, ...templates.filter((t) => t.builtin && saved.includes(t.id))].filter((t, i, a) => a.findIndex((x) => x.id === t.id) === i);
+  const empty = !active && !myProgs.length && !myTpls.length;
+  return (
+    <>
+      <Link to="/ajouter" className="card link" style={{ border: '1.5px dashed var(--accent)', background: 'color-mix(in srgb, var(--accent) 8%, transparent)', padding: 14 }}>
+        <span className="icon-btn" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}><Icon name="plus" stroke={2.6} /></span>
+        <div className="grow"><p className="h3">{L('Ajouter un entraînement', 'Add a workout')}</p><p className="xs muted">{L('Selon ton objectif et ton niveau, sur mesure avec le coach IA, ou créé par toi.', 'By goal and level, tailor-made by the AI coach, or built by you.')}</p></div>
+        <Icon name="next" />
+      </Link>
+
+      {active && (
+        <section className="col" style={{ gap: 8 }}>
+          <h2 className="h2">{L('Mon programme', 'My program')}</h2>
+          <ProgramCard p={active} active />
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {active.days.map((d, i) => {
+              const t = getTemplate(d.templateId);
+              const st = week?.slots.find((x) => x.templateId === d.templateId && x.weekday === d.weekday)?.status;
+              return t ? (
+                <Link key={i} to={`/seance/${t.id}?p=${active.id}`} className={`tag ${st === 'done' ? 'accent' : st === 'late' ? 'orange' : st === 'today' ? 'cyan' : ''}`} style={{ padding: '6px 10px' }}>
+                  {tx(t.name).split(' — ')[0]}{st === 'done' ? ' ✓' : ''}
+                </Link>
+              ) : null;
+            })}
+          </div>
+          {week?.slots.some((x) => x.status === 'late') && <p className="xs muted">{L('En orange : séances de la semaine pas encore faites, proposées en rattrapage sur l\'accueil.', 'Orange: this week\'s workouts not done yet, offered as catch-up on Home.')}</p>}
+        </section>
+      )}
+
+      {myProgs.length > 0 && (
+        <section className="col" style={{ gap: 8 }}>
+          <h2 className="h2">{L('Mes programmes', 'My programs')}</h2>
+          <div className="list">{myProgs.map((p) => <ProgramCard key={p.id} p={p} active={false} />)}</div>
+        </section>
+      )}
+
+      <section className="col" style={{ gap: 8 }}>
+        <div className="row between"><h2 className="h2">{L('Mes séances', 'My sessions')}</h2><Link to="/creer" className="small accent" style={{ fontWeight: 600 }}>+ {L('Créer', 'Create')}</Link></div>
+        {myTpls.length === 0 && !empty && <p className="xs muted">{L('Ajoute des séances isolées (bras, abdos, HIIT…) depuis « Ajouter un entraînement », ou crée la tienne.', 'Add single sessions (arms, abs, HIIT…) from “Add a workout”, or build your own.')}</p>}
+        <div className="list">
+          {myTpls.map((t) => (
+            <TemplateCard key={t.id} t={t} right={t.builtin
+              ? <button className="icon-btn sm" style={{ background: 'none' }} aria-label={L('Retirer', 'Remove')} onClick={() => toggleSaved(t.id)}><Icon name="close" size={16} /></button>
+              : <Link to={`/creer/${t.id}`} className="icon-btn" aria-label={L('Modifier', 'Edit')}><Icon name="edit" size={18} /></Link>} />
+          ))}
+        </div>
+      </section>
+
+      {empty && <div className="empty small">{L('Rien ici pour l\'instant : commence par « Ajouter un entraînement ».', 'Nothing here yet: start with “Add a workout”.')}</div>}
+      <Link to="/seances?vue=tout" className="card link" style={{ padding: 12 }}>
+        <span className="icon-btn sm" style={{ background: 'var(--card2)', color: 'var(--accent)' }}><Icon name="list" size={18} /></span>
+        <div className="grow"><p className="small" style={{ fontWeight: 600 }}>{L('Toute la bibliothèque', 'The whole library')}</p><p className="xs muted">{L(`${programs.filter((p) => p.builtin).length} programmes, ${templates.filter((t) => t.builtin).length} séances`, `${programs.filter((p) => p.builtin).length} programs, ${templates.filter((t) => t.builtin).length} sessions`)}</p></div>
+        <Icon name="next" size={18} />
+      </Link>
+    </>
+  );
+}
+
 export default function Library() {
   const { L, tx } = useL();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'programmes';
-  const setTab = (t: string) => setParams({ tab: t }, { replace: true });
+  const all = params.get('vue') === 'tout';
+  const setTab = (t: string) => setParams({ vue: 'tout', tab: t }, { replace: true });
   const programs = usePrograms();
   const templates = useTemplates();
-  const mine = useStore((s) => s.templates);
   const activeId = useStore((s) => s.activeProgram?.id);
   const [goal, setGoal] = useState<Goal | 'tout'>('tout');
   const [type, setType] = useState<SessionType | 'tout'>('tout');
@@ -68,14 +141,17 @@ export default function Library() {
   return (
     <div className="page">
       <div className="row between">
-        <h1 className="h1">{L('Séances', 'Workouts')}</h1>
+        {all
+          ? <div className="row" style={{ gap: 8 }}><Link to="/seances" className="icon-btn" aria-label={L('Retour', 'Back')}><Icon name="back" /></Link><h1 className="h1">{L('Bibliothèque', 'Library')}</h1></div>
+          : <h1 className="h1">{L('Séances', 'Workouts')}</h1>}
         <div className="row" style={{ gap: 8 }}>
           <Link to="/exercices" className="btn"><Icon name="dumbbell" size={16} />{L('Exercices', 'Exercises')}</Link>
-          <Link to="/creer" className="btn primary">+ {L('Créer', 'Create')}</Link>
+          {!all && <Link to="/ajouter" className="btn primary">+ {L('Ajouter', 'Add')}</Link>}
         </div>
       </div>
+      {!all ? <Mine /> : <>
       <div className="seg" role="tablist">
-        {[['programmes', L('Programmes', 'Programs')], ['seances', L('Séances', 'Sessions')], ['mes', L('Mes séances', 'Mine')]].map(([id, l]) => (
+        {[['programmes', L('Programmes', 'Programs')], ['seances', L('Séances', 'Sessions')]].map(([id, l]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{l}</button>
         ))}
       </div>
@@ -115,20 +191,7 @@ export default function Library() {
         </>
       )}
 
-      {tab === 'mes' && (
-        <>
-          <Link to="/creer" className="card link" style={{ border: '1.5px dashed var(--line2)', background: 'transparent' }}>
-            <span className="icon-btn" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}><Icon name="plus" stroke={2.6} /></span>
-            <div className="grow"><p className="h3">{L('Créer une séance', 'Create a session')}</p><p className="xs muted">{L('Tes exercices, séries, charges et repos.', 'Your exercises, sets, weights and rest.')}</p></div>
-          </Link>
-          {mine.length === 0 && <div className="empty small">{L('Aucune séance perso pour l\'instant. Tu peux aussi copier une séance de la bibliothèque et la modifier.', 'No custom sessions yet. You can also copy a library session and edit it.')}</div>}
-          <div className="list">
-            {mine.map((t) => (
-              <TemplateCard key={t.id} t={t} right={<Link to={`/creer/${t.id}`} className="icon-btn" aria-label={L('Modifier', 'Edit')}><Icon name="edit" size={18} /></Link>} />
-            ))}
-          </div>
-        </>
-      )}
+      </>}
     </div>
   );
 }

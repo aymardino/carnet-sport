@@ -1,3 +1,4 @@
+import { SaveToggle } from './AddWorkout';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Program, Template } from '../types';
@@ -96,7 +97,10 @@ export default function ProgramDetail() {
           <button className="btn lg" style={{ flex: 1 }} onClick={() => { if (window.confirm(L('Arrêter de suivre ce programme ?', 'Stop following this program?'))) setActive(null); }}>{L('Arrêter', 'Stop')}</button>
         </div>
       ) : (
-        <button className="btn primary lg block" onClick={() => setAskStart(true)}>{L('Suivre ce programme', 'Follow this program')}</button>
+        <div className="row">
+          <button className="btn primary lg" style={{ flex: 1 }} onClick={() => setAskStart(true)}>{L('Suivre ce programme', 'Follow this program')}</button>
+          {p.builtin && <SaveToggle id={p.id} />}
+        </div>
       )}
       <button className="btn ghost block" onClick={() => { const nid = copyProgram(p, lang); toast(L('Copie créée : modifie-la librement', 'Copy created: edit it freely')); nav(`/nouveau-programme/${nid}`); }}>
         <Icon name="copy" size={18} />{p.builtin ? L('Dupliquer et personnaliser', 'Duplicate & customise') : L('Dupliquer', 'Duplicate')}

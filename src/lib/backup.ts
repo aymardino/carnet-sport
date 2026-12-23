@@ -18,7 +18,7 @@ export function makeBackup(): BackupFile {
     data: {
       templates: s.templates, programs: s.programs, sessions: s.sessions, body: s.body,
       customExercises: s.customExercises, activeProgram: s.activeProgram, settings: { ...settings, apiKey: undefined },
-      nutri: s.nutri, foodLog: s.foodLog, foods: s.foods, favorites: s.favorites, savedMeals: s.savedMeals, water: s.water, mealPlan: s.mealPlan
+      nutri: s.nutri, foodLog: s.foodLog, foods: s.foods, favorites: s.favorites, savedMeals: s.savedMeals, water: s.water, mealPlan: s.mealPlan, saved: s.saved
     }
   };
 }
@@ -66,7 +66,7 @@ export function applyBackup(parsed: BackupFile, mode: 'merge' | 'replace') {
       customExercises: d.customExercises ?? [], activeProgram: d.activeProgram ?? null, active: null,
       settings: { ...s.settings, ...(d.settings ?? {}), apiKey: keepKey },
       nutri: d.nutri ?? null, foodLog: d.foodLog ?? [], foods: d.foods ?? [], favorites: d.favorites ?? [],
-      savedMeals: d.savedMeals ?? [], water: d.water ?? {}, mealPlan: d.mealPlan ?? null
+      savedMeals: d.savedMeals ?? [], water: d.water ?? {}, mealPlan: d.mealPlan ?? null, saved: d.saved ?? []
     });
   } else {
     s.replaceAll({
@@ -81,6 +81,7 @@ export function applyBackup(parsed: BackupFile, mode: 'merge' | 'replace') {
       savedMeals: byId(s.savedMeals, d.savedMeals),
       water: { ...(d.water ?? {}), ...s.water },
       mealPlan: s.mealPlan ?? d.mealPlan ?? null,
+      saved: [...new Set([...s.saved, ...(d.saved ?? [])])],
       settings: {
         ...s.settings,
         ...(d.settings?.targetKg ? { targetKg: d.settings.targetKg } : {}),

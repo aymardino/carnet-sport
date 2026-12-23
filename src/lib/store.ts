@@ -43,6 +43,8 @@ export interface Data {
   savedMeals: SavedMeal[];
   water: Record<string, number>;
   mealPlan: MealPlan | null;
+  /** programmes et séances de la bibliothèque ajoutés à « mes entraînements » */
+  saved: string[];
 }
 
 interface Actions {
@@ -67,6 +69,7 @@ interface Actions {
   updateLog: (l: FoodLog) => void;
   deleteLog: (id: string) => void;
   rememberFood: (f: Food) => void;
+  toggleSaved: (id: string) => void;
   toggleFavorite: (id: string) => void;
   saveMeal: (m: SavedMeal) => void;
   deleteMeal: (id: string) => void;
@@ -77,7 +80,7 @@ interface Actions {
 export const EMPTY: Data = {
   templates: [], programs: [], sessions: [], body: [], customExercises: [],
   active: null, activeProgram: null, settings: DEFAULT_SETTINGS,
-  nutri: null, foodLog: [], foods: [], favorites: [], savedMeals: [], water: {}, mealPlan: null
+  nutri: null, foodLog: [], foods: [], favorites: [], savedMeals: [], water: {}, mealPlan: null, saved: []
 };
 
 const upsert = <T extends { id: string }>(list: T[], item: T) => {
@@ -100,7 +103,7 @@ export const useStore = create<Data & Actions>()(
         programs: get().programs.filter((p) => p.id !== id),
         activeProgram: get().activeProgram?.id === id ? null : get().activeProgram
       }),
-      setActiveProgram: (a) => set({ activeProgram: a }),
+      setActiveProgram: (a) => set({ activeProgram: a, saved: a && !get().saved.includes(a.id) ? [a.id, ...get().saved] : get().saved }),
       startSession: (s) => set({ active: s }),
       updateActive: (fn) => {
         const a = get().active;
@@ -125,7 +128,15 @@ export const useStore = create<Data & Actions>()(
       updateLog: (l) => set({ foodLog: upsert(get().foodLog, l) }),
       deleteLog: (id) => set({ foodLog: get().foodLog.filter((x) => x.id !== id) }),
       // aliments récents / scannés / perso, gardés pour les retrouver vite (250 max)
-      rememberFood: (f) => set({ foods: [f, ...get().foods.filter((x) => x.id !== f.id)].slice(0, 250) }),
+      // les aliments créés par l'utilisateur ne sont jamais oubliés ; les autres : 250 récents max
+      rememberFood: (f) => {
+        const rest = get().foods.filter((x) => x.id !== f.id);
+        const perso = rest.filter((x) => x.source === 'perso');
+        const others = rest.filter((x) => x.source !== 'perso').slice(0, f.source === 'perso' ? 250 : 249);
+        const keep = new Set([...perso, ...others].map((x) => x.id));
+        set({ foods: [f, ...rest.filter((x) => keep.has(x.id))] });
+      },
+      toggleSaved: (id) => set({ saved: get().saved.includes(id) ? get().saved.filter((x) => x !== id) : [id, ...get().saved] }),
       toggleFavorite: (id) => set({ favorites: get().favorites.includes(id) ? get().favorites.filter((x) => x !== id) : [id, ...get().favorites] }),
       saveMeal: (m) => set({ savedMeals: upsert(get().savedMeals, m) }),
       deleteMeal: (id) => set({ savedMeals: get().savedMeals.filter((x) => x.id !== id) }),

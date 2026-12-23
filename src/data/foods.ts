@@ -75,6 +75,16 @@ const ROWS: Row[] = [
   ['fromage_blanc_3', 'Fromage blanc 3 %', 'Quark 3%', 75, 7, 4, 3.2, 0, '1 bol', '1 bowl', 200],
   ['yaourt', 'Yaourt nature', 'Plain yogurt', 55, 4.2, 5.2, 1.8, 0, '1 pot', '1 pot', 125],
   ['yaourt_grec', 'Yaourt à la grecque', 'Greek yogurt', 120, 5.5, 4, 9.5, 0, '1 pot', '1 pot', 150],
+  ['fromage_blanc_0_vanille', 'Fromage blanc 0 % vanille (sucré)', 'Fat-free vanilla quark (sweetened)', 72, 6.8, 10.5, 0.2, 0, '1 pot', '1 pot', 100],
+  ['fromage_blanc_3_vanille', 'Fromage blanc 3 % vanille (sucré)', 'Vanilla quark 3% (sweetened)', 105, 6.5, 13, 3, 0, '1 pot', '1 pot', 100],
+  ['fromage_blanc_fruits', 'Fromage blanc aux fruits', 'Fruit quark', 100, 6, 14, 2.2, 0.3, '1 pot', '1 pot', 100],
+  ['skyr_vanille', 'Skyr vanille', 'Vanilla skyr', 78, 9.5, 9, 0.2, 0, '1 pot', '1 pot', 150],
+  ['skyr_fruits', 'Skyr aux fruits', 'Fruit skyr', 85, 8.5, 11.5, 0.2, 0.3, '1 pot', '1 pot', 150],
+  ['yaourt_fruits', 'Yaourt aux fruits', 'Fruit yogurt', 95, 3.6, 14.5, 2.4, 0.2, '1 pot', '1 pot', 125],
+  ['yaourt_vanille', 'Yaourt à la vanille', 'Vanilla yogurt', 92, 3.8, 13.5, 2.5, 0, '1 pot', '1 pot', 125],
+  ['petit_suisse', 'Petit-suisse nature', 'Petit-suisse (plain)', 108, 9, 3.5, 6.5, 0, '2 petits-suisses', '2 pots', 120],
+  ['faisselle', 'Faisselle 6 %', 'Faisselle (6% fat)', 108, 7, 3.5, 7, 0, '1 pot', '1 pot', 100],
+  ['dessert_proteine_vanille', 'Dessert protéiné vanille', 'High-protein vanilla pudding', 75, 10, 6.5, 1.2, 0, '1 pot', '1 pot', 200],
   ['cottage', 'Cottage cheese', 'Cottage cheese', 98, 11, 3.4, 4.3, 0, '1 pot', '1 pot', 200],
   ['emmental', 'Emmental', 'Emmental cheese', 380, 28.5, 0, 29.5, 0, '1 portion', '1 serving', 30],
   ['mozzarella', 'Mozzarella', 'Mozzarella', 250, 18, 1, 19, 0, '1 boule', '1 ball', 125],
@@ -151,8 +161,21 @@ const ROWS: Row[] = [
   ['sauce_soja', 'Sauce soja', 'Soy sauce', 53, 8, 4.9, 0.6, 0.8, '1 c. à soupe', '1 tbsp', 15]
 ];
 
-export const BASE_FOODS: Food[] = ROWS.map(([id, fr, en, kcal, p, c, f, fib, pf, pe, g]) => ({
+/* Produits de marque courants (étiquette du produit, aussi trouvés au scan sans connexion) : [id, nom, marque, code-barres, kcal, P, G, L, fibres, portion, g] */
+type Branded = [string, string, string, string, number, number, number, number, number, string, number];
+const BRANDED: Branded[] = [
+  ['crownfield_avoine', 'Flocons d\'avoine', 'Crownfield (Lidl)', '20003166', 372, 13.5, 58.7, 7, 10, '1 bol', 50],
+  ['crownfield_avoine_bio', 'Flocons d\'avoine bio, fins', 'Crownfield (Lidl)', '40897677', 371, 13.2, 59.5, 6.7, 9.7, '1 portion', 40]
+];
+
+const BRANDED_FOODS: Food[] = BRANDED.map(([id, fr, brand, barcode, kcal, p, c, f, fib, pf, g]) => ({
+  id: 'b_' + id, fr, en: fr, brand, barcode, source: 'base' as const,
+  per100: { kcal, p, c, f, fib },
+  portion: { label: { fr: pf, en: pf === '1 bol' ? '1 bowl' : '1 serving' }, g }
+}));
+
+export const BASE_FOODS: Food[] = [...ROWS.map(([id, fr, en, kcal, p, c, f, fib, pf, pe, g]) => ({
   id: 'b_' + id, fr, en, source: 'base' as const,
   per100: { kcal, p, c, f, fib },
   portion: pf && g ? { label: { fr: pf, en: pe ?? pf }, g } : undefined
-}));
+})), ...BRANDED_FOODS];

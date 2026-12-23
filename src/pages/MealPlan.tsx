@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { uid, useStore } from '../lib/store';
 import { useL } from '../lib/i18n';
-import { today } from '../lib/dates';
+import { addDays, fmtDay, fmtLong, isoDate, parseIso, today } from '../lib/dates';
+import { getProgram } from '../lib/exercises';
 import { AiError } from '../lib/ai';
-import { aiItemsToLogs, computeTargets, fmtKcal, generateMealPlan, mealLabel, refWeight } from '../lib/nutrition';
+import { aiItemsToLogs, computeTargets, dayContext, fmtKcal, generateMealPlan, mealLabel, refWeight, type PlanDay } from '../lib/nutrition';
 import { Icon, TopBar, toast } from '../components/ui';
 
 export default function MealPlan() {
-  const { L, lang } = useL();
+  const { L, lang, tx } = useL();
   const nav = useNavigate();
   const nutri = useStore((s) => s.nutri);
   const setNutri = useStore((s) => s.setNutri);
@@ -23,6 +24,11 @@ export default function MealPlan() {
   const [day, setDay] = useState(0);
   const [showShop, setShowShop] = useState(false);
   const [prefs, setPrefs] = useState(nutri?.prefs ?? '');
+  const [override, setOverride] = useState<Record<string, boolean>>({});
+  const activeProgram = useStore((s) => s.activeProgram);
+  useStore((s) => s.sessions);
+  const program = getProgram(activeProgram?.id);
+  const scheduled = !!program?.days.some((d) => d.weekday);
 
   if (!nutri) {
     return (
@@ -37,8 +43,17 @@ export default function MealPlan() {
   }
 
   const kg = refWeight(nutri, body);
-  const train = computeTargets(nutri, kg, { training: true, perWeek: 5, scheduled: true });
-  const rest = computeTargets(nutri, kg, { training: false, perWeek: 5, scheduled: true });
+  const perWeek = program?.perWeek ?? 4;
+  const train = computeTargets(nutri, kg, { training: true, perWeek, scheduled: true });
+  const rest = computeTargets(nutri, kg, { training: false, perWeek, scheduled: true });
+  // les vrais jours à venir, avec entraînement ou repos selon ton programme (modifiable)
+  const planDays: PlanDay[] = Array.from({ length: days }, (_, i) => {
+    const d = addDays(new Date(), i);
+    const iso = isoDate(d);
+    const ctx = dayContext(d);
+    const training = override[iso] ?? ctx.training;
+    return { date: iso, label: fmtLong(d, lang), training, t: computeTargets(nutri, kg, { ...ctx, training, perWeek }) };
+  });
 
   const generate = async () => {
     if (!apiKey) { setErr(L('Ajoute ta clé API Anthropic dans les Réglages pour utiliser l\'IA.', 'Add your Anthropic API key in Settings to use AI.')); return; }
@@ -46,7 +61,7 @@ export default function MealPlan() {
     const n = { ...nutri, prefs };
     if (prefs !== nutri.prefs) setNutri(n);
     try {
-      const p = await generateMealPlan(n, train, rest, days, lang);
+      const p = await generateMealPlan(n, planDays, lang);
       setPlan(p); setDay(0);
     } catch (e) {
       const c = e instanceof AiError ? e.code : 'api';
@@ -55,6 +70,7 @@ export default function MealPlan() {
   };
 
   const cur = plan?.days[day];
+  const logDate = cur?.date && cur.date >= today() ? cur.date : today();
   const dayKcal = cur ? cur.meals.reduce((a, m) => a + m.items.reduce((b, i) => b + i.kcal, 0), 0) : 0;
   const dayP = cur ? cur.meals.reduce((a, m) => a + m.items.reduce((b, i) => b + i.p, 0), 0) : 0;
 
@@ -69,6 +85,19 @@ export default function MealPlan() {
         <div className="seg">
           {[1, 3, 7].map((n) => <button key={n} className={days === n ? 'on' : ''} onClick={() => setDays(n)}>{n === 1 ? L('1 jour', '1 day') : L(`${n} jours`, `${n} days`)}</button>)}
         </div>
+        <div className="col" style={{ gap: 6 }}>
+          <p className="xs muted">{scheduled ? L(`D'après ton programme « ${program ? tx(program.name) : ''} ». Touche un jour pour le changer.`, `From your program “${program ? tx(program.name) : ''}”. Tap a day to change it.`) : L('Touche un jour pour indiquer si tu t\'entraînes.', 'Tap a day to mark it as a training day.')}</p>
+          {planDays.map((d) => (
+            <button key={d.date} className="row between card tight" style={{ border: 0, width: '100%', padding: '8px 12px' }} aria-pressed={d.training}
+              onClick={() => setOverride((o) => ({ ...o, [d.date]: !d.training }))}>
+              <span className="small" style={{ fontWeight: 600, textAlign: 'left' }}>{(() => { const x = fmtDay(parseIso(d.date), lang); return x.charAt(0).toUpperCase() + x.slice(1); })()}</span>
+              <span className="row" style={{ gap: 8 }}>
+                <span className="xs muted num" style={{ whiteSpace: 'nowrap' }}>{fmtKcal(d.t.kcal, lang)} kcal</span>
+                <span className={`tag ${d.training ? 'accent' : ''}`}>{d.training ? L('Entraînement', 'Training') : L('Repos', 'Rest')}</span>
+              </span>
+            </button>
+          ))}
+        </div>
         <button className="btn primary lg block" disabled={busy} onClick={() => void generate()}>
           <Icon name="sparkle" size={18} />{busy ? L('Claude prépare tes menus…', 'Claude is planning your meals…') : plan ? L('Générer un nouveau plan', 'Generate a new plan') : L('Générer mon plan', 'Generate my plan')}
         </button>
@@ -81,7 +110,7 @@ export default function MealPlan() {
           {plan.days.length > 1 && (
             <div className="chips">{plan.days.map((d, i) => <button key={i} className={`chip ${day === i ? 'on' : ''}`} onClick={() => setDay(i)}>{d.label || L(`Jour ${i + 1}`, `Day ${i + 1}`)}</button>)}</div>
           )}
-          <div className="row between"><h2 className="h2">{cur.label || L('Ton menu', 'Your menu')}</h2><span className="small muted num">{fmtKcal(dayKcal, lang)} kcal · P {Math.round(dayP)} g</span></div>
+          <div className="row between"><h2 className="h2">{cur.label || L('Ton menu', 'Your menu')}{cur.training != null && <span className={`tag ${cur.training ? 'accent' : ''}`} style={{ marginLeft: 8, verticalAlign: 'middle' }}>{cur.training ? L('Entraînement', 'Training') : L('Repos', 'Rest')}</span>}</h2><span className="small muted num">{fmtKcal(dayKcal, lang)} kcal · P {Math.round(dayP)} g</span></div>
           <div className="list">
             {cur.meals.map((m, k) => {
               const kcal = m.items.reduce((a, i) => a + i.kcal, 0);
@@ -93,9 +122,10 @@ export default function MealPlan() {
                   </div>
                   {m.items.map((i, j) => <p key={j} className="xs soft">• {i.name} — {Math.round(i.g)} g <span className="muted">({fmtKcal(i.kcal, lang)} kcal)</span></p>)}
                   <button className="btn sm" onClick={() => {
-                    addLogs(aiItemsToLogs(m.items, today(), m.meal, () => uid('f_')));
-                    toast(L(`Ajouté au journal du jour (${mealLabel(m.meal, lang).toLowerCase()})`, `Added to today's diary (${mealLabel(m.meal, 'en').toLowerCase()})`));
-                  }}><Icon name="plus" size={16} />{L('Je mange ça aujourd\'hui', 'I\'m eating this today')}</button>
+                    addLogs(aiItemsToLogs(m.items, logDate, m.meal, () => uid('f_')));
+                    toast(logDate === today() ? L(`Ajouté au journal du jour (${mealLabel(m.meal, lang).toLowerCase()})`, `Added to today's diary (${mealLabel(m.meal, 'en').toLowerCase()})`)
+                      : L(`Ajouté au journal du ${fmtLong(parseIso(logDate), lang).toLowerCase()}`, `Added to the diary for ${fmtLong(parseIso(logDate), 'en')}`));
+                  }}><Icon name="plus" size={16} />{logDate === today() ? L('Je mange ça aujourd\'hui', 'I\'m eating this today') : L('Ajouter au journal de ce jour', 'Add to that day\'s diary')}</button>
                 </div>
               );
             })}

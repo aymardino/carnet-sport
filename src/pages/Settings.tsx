@@ -52,6 +52,10 @@ export default function Settings() {
 
       <section className="card col">
         <h2 className="h3">{L('Séances', 'Workouts')}</h2>
+        <label className="switch small">
+          <span><b>{L('Rattraper une séance ratée', 'Catch up a missed workout')}</b><br /><span className="xs muted">{L('Si tu rates une séance, elle t\'est proposée le jour suivant et ta semaine se décale (sinon, l\'appli s\'en tient au jour prévu).', 'If you miss a workout, it is offered the next day and your week shifts (otherwise the app sticks to the planned day).')}</span></span>
+          <input type="checkbox" checked={st.catchUp !== false} onChange={(e) => set({ catchUp: e.target.checked })} />
+        </label>
         <div className="grid3">
           <label className="field"><span>{L('REPOS', 'REST')}</span>
             <select className="input" value={st.rest} onChange={(e) => set({ rest: Number(e.target.value) })}>

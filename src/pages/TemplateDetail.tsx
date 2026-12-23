@@ -1,3 +1,4 @@
+import { SaveToggle } from './AddWorkout';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Template, TemplateItem } from '../types';
 import { uid, useStore } from '../lib/store';
@@ -59,6 +60,7 @@ export default function TemplateDetail() {
         </div>
       </section>
       {t.desc && <p className="soft small">{tx(t.desc)}</p>}
+      {t.builtin && <div className="row between"><span className="xs muted">{L('Garde-la dans « Mes séances » pour la retrouver vite.', 'Keep it in “My sessions” to find it fast.')}</span><SaveToggle id={t.id} /></div>}
       {deload && <div className="banner info small"><Icon name="pulse" />{L('Semaine de décharge : séries divisées par deux, charges −10 %.', 'Deload week: half the sets, weights −10%.')}</div>}
 
       {t.warmup.length > 0 && (

@@ -79,7 +79,7 @@ export function QuantitySheet({ food, meal: meal0, date, edit, onClose, onDone }
         {food.img && <img src={food.img} alt="" style={{ width: 56, height: 56, objectFit: 'contain', borderRadius: 12, background: '#fff' }} />}
         <div className="grow">
           <h2 className="h2 clamp2">{foodName(food, lang)}</h2>
-          <p className="xs muted">{food.brand ? `${food.brand} · ` : ''}{fmtKcal(food.per100.kcal, lang)} kcal / 100 g{food.source === 'base' ? L(' · valeur moyenne', ' · average value') : ''}</p>
+          <p className="xs muted">{food.brand ? `${food.brand} · ` : ''}{fmtKcal(food.per100.kcal, lang)} kcal / 100 g{food.source === 'base' && !food.barcode ? L(' · valeur moyenne', ' · average value') : ''}</p>
         </div>
         {!food.id.startsWith('log_') && <button className="icon-btn sm" aria-label={fav ? L('Retirer des favoris', 'Remove from favourites') : L('Ajouter aux favoris', 'Add to favourites')} aria-pressed={fav}
           style={{ color: fav ? 'var(--accent)' : undefined }} onClick={() => toggleFav(food.id)}>

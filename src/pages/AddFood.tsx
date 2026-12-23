@@ -22,7 +22,7 @@ function FoodRow({ f, onClick }: { f: Food; onClick: () => void }) {
         : <span className="icon-btn sm" style={{ background: 'var(--card2)', color: f.source === 'perso' ? 'var(--cyan)' : 'var(--accent)' }}><Icon name={f.source === 'off' ? 'barcode' : 'apple'} size={18} /></span>}
       <div className="grow">
         <p className="small clamp2" style={{ fontWeight: 600 }}>{foodName(f, lang)}</p>
-        <p className="xs muted ellipsis">{[f.brand, f.portion ? `${tx(f.portion.label)} = ${f.portion.g} g` : null, f.source === 'base' ? L('valeur moyenne', 'average value') : null].filter(Boolean).join(' · ')}</p>
+        <p className="xs muted ellipsis">{[f.brand, f.portion ? `${tx(f.portion.label)} = ${f.portion.g} g` : null, f.source === 'base' && !f.barcode ? L('valeur moyenne', 'average value') : null].filter(Boolean).join(' · ')}</p>
       </div>
       <div style={{ textAlign: 'right', flex: 'none' }}><p className="small num" style={{ fontWeight: 700 }}>{fmtKcal(f.per100.kcal, lang)}</p><p className="xs muted">kcal/100 g</p></div>
     </button>
@@ -48,7 +48,10 @@ export default function AddFood() {
   const [tab, setTab] = useState<'recents' | 'favoris' | 'repas'>('recents');
   const [online, setOnline] = useState<Food[]>([]);
   const [searching, setSearching] = useState(false);
-  const [offErr, setOffErr] = useState(false);
+  const [offErr, setOffErr] = useState<'' | 'busy' | 'off'>('');
+  const [searched, setSearched] = useState('');
+  const [create, setCreate] = useState<{ name?: string; barcode?: string } | null>(null);
+  const offCtrl = useRef<AbortController | null>(null);
   const [picked, setPicked] = useState<Food | null>(null);
   const [scan, setScan] = useState(mode === 'scan');
   const [quick, setQuick] = useState(mode === 'quick');
@@ -74,18 +77,19 @@ export default function AddFood() {
     return known.filter((f) => { const h = norm(`${f.fr} ${f.en ?? ''} ${f.brand ?? ''}`); return words.every((w) => h.includes(w)); }).slice(0, 30);
   }, [known, q]);
 
-  // recherche en ligne (Open Food Facts) après une courte pause dans la frappe
-  useEffect(() => {
+  // recherche en ligne (Open Food Facts) seulement quand on valide : leur service limite à 10 recherches par minute
+  useEffect(() => { setOffErr(''); if (q.trim() !== searched) setOnline([]); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const searchOnline = async () => {
     const term = q.trim();
-    setOffErr(false);
-    if (term.length < 3) { setOnline([]); return; }
+    if (term.length < 2 || searching) return;
+    offCtrl.current?.abort();
     const ctrl = new AbortController();
-    const t = setTimeout(async () => {
-      setSearching(true);
-      try { setOnline(await offSearch(term, ctrl.signal)); } catch (e) { if (!ctrl.signal.aborted) setOffErr(true); } finally { if (!ctrl.signal.aborted) setSearching(false); }
-    }, 700);
-    return () => { clearTimeout(t); ctrl.abort(); };
-  }, [q]);
+    offCtrl.current = ctrl;
+    setSearching(true); setOffErr(''); setSearched(term);
+    try { setOnline(await offSearch(term, ctrl.signal)); }
+    catch (e) { if (!ctrl.signal.aborted) { setOnline([]); setOffErr(e instanceof Error && e.message === 'busy' ? 'busy' : 'off'); } }
+    finally { if (!ctrl.signal.aborted) setSearching(false); }
+  };
 
   const onCode = async (code: string) => {
     setScan(false);
@@ -95,10 +99,10 @@ export default function AddFood() {
     try {
       const f = await offByBarcode(code);
       if (f) setPicked(f);
-      else { toast(L('Produit inconnu : ajoute-le en saisie rapide', 'Unknown product: add it with quick entry')); setQuick(true); }
+      else { toast(L('Produit inconnu : crée-le une fois, il sera reconnu au prochain scan', 'Unknown product: create it once, it will be recognised next time')); setCreate({ barcode: code }); }
     } catch {
-      toast(L('Pas de connexion : saisie rapide', 'No connection: use quick entry'));
-      setQuick(true);
+      toast(L('Pas de connexion : crée le produit avec son étiquette', 'No connection: create the product from its label'));
+      setCreate({ barcode: code });
     }
   };
 
@@ -135,16 +139,25 @@ export default function AddFood() {
 
       <div className="search">
         <Icon name="search" size={18} />
-        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Aliment, marque, plat…', 'Food, brand, dish…')} aria-label={L('Rechercher un aliment', 'Search food')} />
+        <input className="input" type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); void searchOnline(); } }} placeholder={L('Aliment, marque, plat…', 'Food, brand, dish…')} aria-label={L('Rechercher un aliment', 'Search food')} />
       </div>
 
       {q.trim() ? (
         <div className="list">
           {local.map((f) => <FoodRow key={f.id} f={f} onClick={() => setPicked(f)} />)}
+          {searched !== q.trim() && q.trim().length >= 2 && !searching && (
+            <button className="card link" style={{ border: '1.5px dashed var(--line2)', background: 'transparent', padding: 12, width: '100%', textAlign: 'left' }} onClick={() => void searchOnline()}>
+              <span className="icon-btn sm" style={{ background: 'var(--card2)', color: 'var(--accent)' }}><Icon name="search" size={16} /></span>
+              <span className="grow small"><b>{L(`Chercher « ${q.trim()} » dans les produits du commerce`, `Search “${q.trim()}” in packaged products`)}</b><br /><span className="xs muted">{L('Marques et supermarchés, via Open Food Facts', 'Brands and supermarkets, via Open Food Facts')}</span></span>
+            </button>
+          )}
           {(searching || online.length > 0 || offErr) && <p className="tiny muted" style={{ marginTop: 6 }}>{L('Produits du commerce (Open Food Facts)', 'Packaged products (Open Food Facts)')}{searching ? ' …' : ''}</p>}
           {online.filter((f) => !local.some((x) => x.id === f.id)).map((f) => <FoodRow key={f.id} f={f} onClick={() => setPicked(f)} />)}
-          {offErr && <p className="xs muted">{L('Recherche en ligne indisponible (pas de connexion ?). Les aliments de base restent disponibles.', 'Online search unavailable (offline?). Basic foods are still available.')}</p>}
-          {!local.length && !online.length && !searching && <div className="empty small">{L('Rien trouvé. Essaie la saisie rapide ou la photo.', 'Nothing found. Try quick add or a photo.')}</div>}
+          {offErr === 'busy' && <p className="xs muted">{L('Open Food Facts est saturé ou limite les recherches : réessaie dans une minute, ou scanne le code-barres (toujours disponible).', 'Open Food Facts is busy or rate-limiting searches: try again in a minute, or scan the barcode (always available).')}</p>}
+          {offErr === 'off' && <p className="xs muted">{L('Recherche en ligne indisponible pour le moment. Le scan du code-barres et les aliments de base restent disponibles.', 'Online search is unavailable right now. Barcode scanning and basic foods still work.')}</p>}
+          {searched === q.trim() && !searching && !online.length && !offErr && <p className="xs muted">{L('Aucun produit trouvé en ligne.', 'No product found online.')}</p>}
+          <button className="btn ghost block" onClick={() => setCreate({ name: q.trim() })}><Icon name="plus" size={16} />{L(`Créer l'aliment « ${q.trim()} »`, `Create the food “${q.trim()}”`)}</button>
+
         </div>
       ) : (
         <>
@@ -192,11 +205,13 @@ export default function AddFood() {
               {!savedMeals.length && <div className="empty small">{L('Dans le journal, touche le nom d\'un repas puis « Enregistrer ce repas » pour le réutiliser en un appui.', 'In the diary, tap a meal\'s name then “Save this meal” to reuse it in one tap.')}</div>}
             </div>
           )}
+          <button className="btn ghost block" onClick={() => setCreate({})}><Icon name="plus" size={16} />{L('Créer un aliment (depuis son étiquette)', 'Create a food (from its label)')}</button>
         </>
       )}
 
       {picked && <QuantitySheet food={picked} meal={meal} date={date} onClose={() => setPicked(null)} />}
       {scan && <BarcodeScanner onCode={(c) => void onCode(c)} onClose={() => setScan(false)} />}
+      {create && <CreateFood init={create} onClose={() => setCreate(null)} onCreated={(f) => { remember(f); setCreate(null); setPicked(f); }} />}
       {quick && <QuickAdd date={date} meal={meal} onClose={() => setQuick(false)} onSaved={(f) => remember(f)} />}
       {photo && (
         <PhotoReview items={photo.items} note={photo.note} onClose={() => setPhoto(null)} onAdd={(items) => {
@@ -207,6 +222,47 @@ export default function AddFood() {
         }} />
       )}
     </div>
+  );
+}
+
+function CreateFood({ init, onClose, onCreated }: { init: { name?: string; barcode?: string }; onClose: () => void; onCreated: (f: Food) => void }) {
+  const { L } = useL();
+  const [name, setName] = useState(init.name ?? '');
+  const [brand, setBrand] = useState('');
+  const [kcal, setKcal] = useState<number | undefined>();
+  const [p, setP] = useState<number | undefined>();
+  const [c, setC] = useState<number | undefined>();
+  const [f, setF] = useState<number | undefined>();
+  const [portion, setPortion] = useState<number | undefined>();
+  const [barcode, setBarcode] = useState(init.barcode ?? '');
+  const est = Math.round((p ?? 0) * 4 + (c ?? 0) * 4 + (f ?? 0) * 9);
+  const save = () => {
+    if (!name.trim()) { toast(L('Donne un nom à l\'aliment', 'Give the food a name')); return; }
+    const k = kcal ?? est;
+    if (!k) { toast(L('Indique les calories pour 100 g', 'Enter the calories per 100 g')); return; }
+    onCreated({
+      id: uid('u_'), fr: name.trim(), en: name.trim(), brand: brand.trim() || undefined, source: 'perso', barcode: barcode || undefined,
+      per100: { kcal: k, p: p ?? 0, c: c ?? 0, f: f ?? 0 },
+      portion: portion ? { label: { fr: '1 portion', en: '1 serving' }, g: portion } : undefined
+    });
+    toast(L('Aliment créé : il reste dans tes récents', 'Food created: it stays in your recents'));
+  };
+  return (
+    <Sheet onClose={onClose}>
+      <h2 className="h2">{L('Créer un aliment', 'Create a food')}</h2>
+      <p className="xs muted">{L('Recopie l\'étiquette (valeurs pour 100 g). Il sera gardé sur ton téléphone' + (init.barcode ? ' et reconnu au prochain scan.' : '.'), 'Copy the label (values per 100 g). It stays on your phone' + (init.barcode ? ' and is recognised next time you scan it.' : '.'))}</p>
+      <label className="field"><span>{L('NOM', 'NAME')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Fromage blanc vanille', 'E.g. Vanilla quark')} /></label>
+      <label className="field"><span>{L('MARQUE (FACULTATIF)', 'BRAND (OPTIONAL)')}</span><input className="input" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder={L('Ex. : Milbona (Lidl)', 'E.g. Milbona (Lidl)')} /></label>
+      <div className="grid2">
+        <label className="field"><span>{L('KCAL / 100 G', 'KCAL / 100 G')}</span><NumInput className="input" inputMode="decimal" value={kcal} onValue={setKcal} placeholder={est ? String(est) : ''} /></label>
+        <label className="field"><span>{L('PROTÉINES (G)', 'PROTEIN (G)')}</span><NumInput className="input" inputMode="decimal" value={p} onValue={setP} /></label>
+        <label className="field"><span>{L('GLUCIDES (G)', 'CARBS (G)')}</span><NumInput className="input" inputMode="decimal" value={c} onValue={setC} /></label>
+        <label className="field"><span>{L('LIPIDES (G)', 'FAT (G)')}</span><NumInput className="input" inputMode="decimal" value={f} onValue={setF} /></label>
+        <label className="field"><span>{L('1 PORTION (G)', '1 SERVING (G)')}</span><NumInput className="input" inputMode="decimal" value={portion} onValue={setPortion} placeholder={L('facultatif', 'optional')} /></label>
+        <label className="field"><span>{L('CODE-BARRES', 'BARCODE')}</span><input className="input" inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value.replace(/\D/g, ''))} placeholder={L('facultatif', 'optional')} /></label>
+      </div>
+      <button className="btn primary lg block" onClick={save}>{L('Créer et ajouter', 'Create and add')}</button>
+    </Sheet>
   );
 }
 

@@ -200,6 +200,8 @@ export interface Settings {
   /** sauvegarde Google Drive */
   drive?: { enabled: boolean; fileId?: string; lastSync?: number };
   sound: boolean;
+  /** séance ratée : la proposer les jours suivants (la semaine se décale) */
+  catchUp?: boolean;
   /** la question des notifications a déjà été posée */
   notifAsked?: boolean;
   profile: Profile;
@@ -268,13 +270,22 @@ export interface NutriProfile {
   prefs: string;
   /** lundi de la dernière revue hebdo (AAAA-MM-JJ) */
   lastReview?: string;
+  /** répartition des macros : automatique (g/kg) ou en pourcentages des calories */
+  macroMode?: 'auto' | 'pct';
+  pct?: { p: number; c: number; f: number };
+  /** objectif calorique fixé à la main (remplace le calcul) */
+  kcalManual?: number;
+  /** objectif d'eau en ml (sinon 35 ml/kg) */
+  waterMl?: number;
+  /** bilan hebdo du coach (par défaut activé) */
+  autoAdjust?: boolean;
 }
 
 export interface AiMealItem { name: string; g: number; kcal: number; p: number; c: number; f: number }
 export interface AiMeal { meal: MealKey; name: string; items: AiMealItem[] }
 export interface MealPlan {
   createdAt: number;
-  days: { label: string; meals: AiMeal[] }[];
+  days: { label: string; meals: AiMeal[]; date?: string; training?: boolean }[];
   shopping: string[];
   tips: string[];
 }

@@ -56,16 +56,34 @@ export function dayContext(date: Date): DayCtx {
 
 export interface Targets extends Macros { maint: number; kind: 'train' | 'rest' | 'pause' | 'normal' }
 
+/** Protéines conseillées (g par kg de poids) selon l'objectif */
+export const PROT_DEFAULT: Record<NutriProfile['goal'], number> = { seche: 2, maintien: 1.6, prise: 1.8 };
+export const PCT_PRESETS: { id: string; fr: string; en: string; p: number; c: number; f: number }[] = [
+  { id: 'equilibre', fr: 'Équilibré', en: 'Balanced', p: 30, c: 40, f: 30 },
+  { id: 'proteine', fr: 'Riche en protéines', en: 'High protein', p: 35, c: 40, f: 25 },
+  { id: 'lowcarb', fr: 'Pauvre en glucides', en: 'Low carb', p: 35, c: 25, f: 40 },
+  { id: 'endurance', fr: 'Endurance', en: 'Endurance', p: 20, c: 55, f: 25 }
+];
+
 export function computeTargets(n: NutriProfile, kg: number, ctx?: DayCtx): Targets {
   const bmr = 10 * kg + 6.25 * n.taille - 5 * n.age + (n.sexe === 'homme' ? 5 : -161);
   const maint = bmr * ACT[n.activite - 1];
   let delta = ((n.rate / 100) * kg * 7700) / 7;
   delta = Math.max(-0.25 * maint, Math.min(0.15 * maint, delta));
   const pause = ctx?.phase === 'pause' && n.goal === 'seche';
-  const base = pause ? maint : maint + delta + n.adjust;
-  const p = n.protKg * kg;
-  const f = Math.max(0.8 * kg, (0.22 * base) / 9);
-  let c = Math.max(50, (base - p * 4 - f * 9) / 4);
+  const auto = n.kcalManual && n.kcalManual > 800 ? n.kcalManual : maint + delta;
+  const base = pause ? maint : auto + (n.adjust ?? 0);
+  let p: number, f: number, c: number;
+  if (n.macroMode === 'pct' && n.pct) {
+    const tot = n.pct.p + n.pct.c + n.pct.f || 100;
+    p = (base * (n.pct.p / tot)) / 4;
+    f = (base * (n.pct.f / tot)) / 9;
+    c = (base * (n.pct.c / tot)) / 4;
+  } else {
+    p = n.protKg * kg;
+    f = Math.max(0.8 * kg, (0.22 * base) / 9);
+    c = Math.max(50, (base - p * 4 - f * 9) / 4);
+  }
   let kind: Targets['kind'] = pause ? 'pause' : 'normal';
   if (n.carbCycling && ctx && !pause && ctx.phase !== 'decharge') {
     // même total sur la semaine : ce qu'on ajoute les jours d'entraînement est retiré les jours de repos (au plus −30 %)
@@ -78,6 +96,9 @@ export function computeTargets(n: NutriProfile, kg: number, ctx?: DayCtx): Targe
   const kcal = p * 4 + c * 4 + f * 9;
   return { kcal: Math.round(kcal / 10) * 10, p: Math.round(p), c: Math.round(c), f: Math.round(f), maint: Math.round(maint / 10) * 10, kind };
 }
+
+/** Objectif d'eau du jour (ml) */
+export const waterGoal = (n: NutriProfile | null, kg: number) => n?.waterMl && n.waterMl >= 500 ? n.waterMl : Math.round((kg * 35) / 250) * 250;
 
 /** Objectifs du jour pour l'utilisateur (null si le suivi nutrition n'est pas configuré) */
 export function targetsFor(date: Date): Targets | null {
@@ -149,15 +170,44 @@ export async function offByBarcode(code: string): Promise<Food | null> {
 }
 
 const offCache = new Map<string, Food[]>();
+const SAL = 'https://search.openfoodfacts.org/search';
+const SAL_FIELDS = 'code,product_name,product_name_fr,product_name_en,brands,nutriments,serving_quantity,image_front_small_url';
+
+/** Les réponses du moteur Search-a-licious ont un format un peu différent de l'API produit. */
+function salToOff(h: Record<string, unknown>): OffProduct {
+  const name = (v: unknown) => (typeof v === 'string' ? v : v && typeof v === 'object' ? String((v as Record<string, string>).fr ?? (v as Record<string, string>).main ?? Object.values(v as Record<string, string>)[0] ?? '') : undefined);
+  const brands = Array.isArray(h.brands) ? (h.brands as string[]).map((b) => b.replace(/^[a-z]{2}:/, '').replace(/-/g, ' ')).join(', ') : (h.brands as string | undefined);
+  return {
+    code: String(h.code ?? ''), product_name: name(h.product_name), product_name_fr: name(h.product_name_fr), product_name_en: name(h.product_name_en),
+    brands: brands ? brands.replace(/\b\w/g, (m) => m.toUpperCase()) : undefined,
+    serving_quantity: h.serving_quantity as number | undefined, image_front_small_url: h.image_front_small_url as string | undefined,
+    nutriments: (h.nutriments ?? {}) as OffProduct['nutriments']
+  };
+}
+
+/** Recherche de produits du commerce : moteur Search-a-licious, puis l'ancienne recherche si besoin.
+ *  À lancer seulement quand l'utilisateur valide (Open Food Facts limite à 10 recherches par minute). */
 export async function offSearch(q: string, signal?: AbortSignal): Promise<Food[]> {
   const key = q.trim().toLowerCase();
   const hit = offCache.get(key);
   if (hit) return hit;
-  const url = `${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&sort_by=unique_scans_n&fields=${OFF_FIELDS}`;
-  const r = await fetch(url, { signal });
-  if (!r.ok) throw new Error('off');
-  const d = await r.json();
-  const res = ((d?.products ?? []) as OffProduct[]).map(offToFood).filter((x): x is Food => !!x);
+  let res: Food[] | null = null;
+  try {
+    const r = await fetch(`${SAL}?q=${encodeURIComponent(q)}&langs=fr,en&page_size=30&fields=${SAL_FIELDS}`, { signal });
+    if (r.ok) {
+      const d = await r.json();
+      res = ((d?.hits ?? []) as Record<string, unknown>[]).map(salToOff).map(offToFood).filter((x): x is Food => !!x);
+    }
+  } catch (e) {
+    if (signal?.aborted) throw e;
+  }
+  if (!res || !res.length) {
+    const url = `${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&sort_by=unique_scans_n&fields=${OFF_FIELDS}`;
+    const r = await fetch(url, { signal });
+    if (!r.ok) throw new Error(r.status === 429 || r.status === 503 ? 'busy' : 'off');
+    const d = await r.json();
+    res = ((d?.products ?? []) as OffProduct[]).map(offToFood).filter((x): x is Food => !!x);
+  }
   offCache.set(key, res);
   return res;
 }
@@ -191,25 +241,28 @@ Noms et note en ${lang === 'en' ? 'anglais' : 'français'}. La note (1 phrase) s
 }
 
 /* ---------- IA : plan de repas ---------- */
-export async function generateMealPlan(n: NutriProfile, train: Targets, rest: Targets, days: number, lang: Lang): Promise<MealPlan> {
+export interface PlanDay { date: string; label: string; training: boolean; t: Targets }
+
+export async function generateMealPlan(n: NutriProfile, days: PlanDay[], lang: Lang): Promise<MealPlan> {
   const system = `Tu es diététicien du sport. Tu crées des menus simples, appétissants, réalistes et économiques, avec des aliments faciles à trouver en supermarché.
-Respecte strictement les préférences et contraintes alimentaires indiquées. Vise les objectifs à ±5 %.
+Respecte strictement les préférences et contraintes alimentaires indiquées. Vise les objectifs de CHAQUE jour à ±5 %.
+Les jours, leur ordre et leur type (entraînement ou repos) sont imposés : ne les change pas, n'en ajoute pas, n'en invente pas.
 Réponds UNIQUEMENT en JSON :
-{"days":[{"label":string,"meals":[{"meal":"petitdej"|"dejeuner"|"diner"|"collation","name":string,"items":[{"name":string,"g":number,"kcal":number,"p":number,"c":number,"f":number}]}]}],
+{"days":[{"meals":[{"meal":"petitdej"|"dejeuner"|"diner"|"collation","name":string,"items":[{"name":string,"g":number,"kcal":number,"p":number,"c":number,"f":number}]}]}],
  "shopping":[string],"tips":[string]}
-Quantités en grammes (aliments cuits si c'est ainsi qu'on les pèse d'habitude, et précise « cuit » dans le nom). 3 à 4 repas par jour. Liste de courses regroupée avec quantités totales. 2 à 4 conseils courts. Tout le texte en ${lang === 'en' ? 'anglais' : 'français'}.`;
+"days" contient exactement ${days.length} élément(s), dans l'ordre donné. Quantités en grammes (aliments cuits si c'est ainsi qu'on les pèse d'habitude, et précise « cuit » dans le nom). 3 à 4 repas par jour. Les jours d'entraînement, place plus de glucides autour de la séance. Liste de courses regroupée avec quantités totales. 2 à 4 conseils courts. Tout le texte en ${lang === 'en' ? 'anglais' : 'français'}.`;
+  const lines = days.map((d, i) => `Jour ${i + 1} — ${d.label} — ${d.training ? 'ENTRAÎNEMENT' : 'REPOS'} : ${d.t.kcal} kcal, protéines ${d.t.p} g, glucides ${d.t.c} g, lipides ${d.t.f} g.`).join('\n');
   const prompt = `Profil : ${n.sexe}, ${n.age} ans, ${n.taille} cm, objectif ${n.goal}.
-Jour d'entraînement : ${train.kcal} kcal, protéines ${train.p} g, glucides ${train.c} g, lipides ${train.f} g.
-Jour de repos : ${rest.kcal} kcal, protéines ${rest.p} g, glucides ${rest.c} g, lipides ${rest.f} g.
 Préférences et contraintes : ${n.prefs.trim() || 'aucune'}.
-Nombre de jours : ${days}${days > 1 ? ` (alterne jours d'entraînement et de repos de façon réaliste, et indique-le dans "label", ex. « Lundi — entraînement »)` : ' (jour d\'entraînement)'}.`;
-  const text = await askClaude(system, prompt, days > 1 ? 12000 : 4000);
-  const d = parseJson<{ days?: { label?: string; meals?: { meal?: string; name?: string; items?: Partial<AiMealItem>[] }[] }[]; shopping?: string[]; tips?: string[] }>(text);
+Jours à planifier (${days.length}) :
+${lines}`;
+  const text = await askClaude(system, prompt, days.length > 3 ? 14000 : days.length > 1 ? 8000 : 4000);
+  const d = parseJson<{ days?: { meals?: { meal?: string; name?: string; items?: Partial<AiMealItem>[] }[] }[]; shopping?: string[]; tips?: string[] }>(text);
   const plan: MealPlan = {
     createdAt: Date.now(),
-    days: (d.days ?? []).map((day) => ({
-      label: String(day.label ?? ''),
-      meals: (day.meals ?? []).map((m) => ({
+    days: days.map((day, i) => ({
+      label: day.label, date: day.date, training: day.training,
+      meals: (d.days?.[i]?.meals ?? []).map((m) => ({
         meal: (MEALS.includes(m.meal as MealKey) ? m.meal : 'collation') as MealKey,
         name: String(m.name ?? ''),
         items: (m.items ?? []).map(cleanItem)

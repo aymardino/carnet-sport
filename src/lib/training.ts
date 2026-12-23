@@ -112,6 +112,64 @@ export function planFor(program: Program, sessions: Session[], date: Date) {
   return { template: getTemplate(next.templateId), rest: false };
 }
 
+/* ---------- Semaine du programme : séances faites, en retard, à venir ---------- */
+export type SlotStatus = 'done' | 'late' | 'today' | 'upcoming';
+export interface WeekSlot { templateId: string; weekday: number; status: SlotStatus; sessionId?: string }
+export interface DayPlan {
+  template?: Template;
+  /** pas de séance proposée aujourd'hui */
+  rest: boolean;
+  nextWeekday?: number;
+  /** séance en retard proposée en rattrapage : jour où elle était prévue */
+  lateFrom?: number;
+  /** séance prévue aujourd'hui, si on rattrape une autre à la place */
+  todayTemplate?: Template;
+  doneToday: boolean;
+  /** jour où la semaine se termine si on fait une séance par jour (8 = déborde sur la semaine suivante) */
+  endWeekday?: number;
+  slots: WeekSlot[];
+}
+
+/** Séance du jour, avec rattrapage : une séance ratée est proposée le jour suivant et la semaine se décale. */
+export function dayPlan(program: Program, sessions: Session[], date: Date, catchUp = true): DayPlan {
+  const scheduled = program.days.some((d) => d.weekday);
+  if (!scheduled) {
+    const p = planFor(program, sessions, date);
+    return { template: p.template, rest: false, doneToday: false, slots: [] };
+  }
+  const mon = mondayOf(date).getTime();
+  const end = mon + 7 * 86400000;
+  const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const wk = sessions.filter((s) => s.programId === program.id && s.start >= mon && s.start < end).sort((a, b) => a.start - b.start);
+  const wd = weekday(date);
+  const used = new Set<string>();
+  const slots: WeekSlot[] = [...program.days].sort((a, b) => (a.weekday ?? 0) - (b.weekday ?? 0)).map((d) => {
+    const s = wk.find((x) => !used.has(x.id) && x.templateId === d.templateId);
+    if (s) used.add(s.id);
+    const w = d.weekday ?? 0;
+    return { templateId: d.templateId, weekday: w, sessionId: s?.id, status: s ? 'done' : w < wd ? 'late' : w === wd ? 'today' : 'upcoming' };
+  });
+  const doneToday = wk.some((s) => s.start >= dayStart && s.start < dayStart + 86400000);
+  const pending = slots.filter((x) => x.status !== 'done');
+  const late = slots.filter((x) => x.status === 'late');
+  const todaySlot = slots.find((x) => x.weekday === wd && x.status === 'today');
+  const startWd = doneToday ? wd + 1 : wd;
+  const endWeekday = pending.length ? startWd + pending.length - 1 : undefined;
+  const nextAfter = slots.find((x) => x.status === 'upcoming') ?? slots[0];
+  if (doneToday) {
+    const nxt = catchUp ? pending[0] : slots.find((x) => x.status === 'upcoming');
+    return { template: getTemplate((nxt ?? nextAfter).templateId), rest: true, nextWeekday: nxt ? Math.max(wd + 1, nxt.weekday) : nextAfter.weekday, doneToday, endWeekday, slots };
+  }
+  if (catchUp && late.length) {
+    return {
+      template: getTemplate(late[0].templateId), rest: false, lateFrom: late[0].weekday,
+      todayTemplate: todaySlot ? getTemplate(todaySlot.templateId) : undefined, doneToday, endWeekday, slots
+    };
+  }
+  if (todaySlot) return { template: getTemplate(todaySlot.templateId), rest: false, doneToday, endWeekday, slots };
+  return { template: getTemplate(nextAfter.templateId), rest: true, nextWeekday: nextAfter.weekday, doneToday, endWeekday, slots };
+}
+
 /* ---------- Coach de progression (double progression) ---------- */
 export interface Suggestion { kg?: number; reps: number[]; sets: number; text: string; kind: 'new' | 'up' | 'same' | 'more' | 'deload' }
 
