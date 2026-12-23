@@ -88,7 +88,18 @@ function ScrollTop() {
 export default function App() {
   const accent = useStore((s) => s.settings.accent);
   const lang = useStore((s) => s.settings.lang);
-  useEffect(() => { document.documentElement.style.setProperty('--accent', accent); }, [accent]);
+  // apparence : ?look=… (aperçu) ou réglage enregistré
+  const look = useStore((s) => s.settings.look);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get('look');
+    const l = q ?? look;
+    const el = document.documentElement;
+    if (l && l !== 'classique') { el.dataset.look = l; el.style.removeProperty('--accent'); }
+    else { delete el.dataset.look; el.style.setProperty('--accent', accent); }
+    // barre d'état du téléphone de la couleur du fond
+    const bg = getComputedStyle(el).getPropertyValue('--bg').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#0E0F12');
+  }, [accent, look]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { preloadDrive(); }, []);
   const prenom = useStore((s) => s.settings.profile.prenom);

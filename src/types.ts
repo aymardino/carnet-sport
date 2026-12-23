@@ -202,6 +202,8 @@ export interface Settings {
   sound: boolean;
   /** séance ratée : la proposer les jours suivants (la semaine se décale) */
   catchUp?: boolean;
+  /** apparence de l'appli */
+  look?: string;
   /** la question des notifications a déjà été posée */
   notifAsked?: boolean;
   profile: Profile;

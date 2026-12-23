@@ -41,6 +41,25 @@ export default function Settings() {
           <button className={lang === 'fr' ? 'on' : ''} onClick={() => set({ lang: 'fr' })}>Français</button>
           <button className={lang === 'en' ? 'on' : ''} onClick={() => set({ lang: 'en' })}>English</button>
         </div>
+        <h2 className="h3" style={{ marginTop: 6 }}>{L('Apparence', 'Look')}</h2>
+        <div className="grid2">
+          {([['classique', L('Classique', 'Classic'), L('noir et vert', 'black and green'), '#0e0f12', '#c6f432'],
+            ['sport', L('Sport', 'Sport'), L('noir et orange', 'black and orange'), '#0a0a0b', '#ff5b2e'],
+            ['clair', L('Clair', 'Light'), L('blanc et bleu', 'white and blue'), '#f3f3f1', '#2350e0'],
+            ['carnet', L('Carnet', 'Notebook'), L('papier et rouge', 'paper and red'), '#f1ede4', '#c43d27']] as const).map(([id, name, sub, bg, ac]) => {
+            const on = (st.look ?? 'classique') === id;
+            return (
+              <button key={id} className="card row" aria-pressed={on} onClick={() => set({ look: id })}
+                style={{ border: 0, textAlign: 'left', padding: 10, gap: 10, boxShadow: on ? 'inset 0 0 0 2px var(--accent)' : undefined }}>
+                <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 8, background: bg, border: '1px solid var(--line2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+                  <span style={{ width: 14, height: 14, borderRadius: 4, background: ac }} />
+                </span>
+                <span className="grow"><span className="small" style={{ fontWeight: 700, display: 'block' }}>{name}</span><span className="xs muted">{sub}</span></span>
+              </button>
+            );
+          })}
+        </div>
+        {(st.look ?? 'classique') === 'classique' && <>
         <h2 className="h3" style={{ marginTop: 6 }}>{L('Couleur', 'Colour')}</h2>
         <div className="row">
           {ACCENTS.map((c) => (
@@ -48,6 +67,7 @@ export default function Settings() {
               style={{ width: 44, height: 44, borderRadius: 22, background: c, border: st.accent === c ? '3px solid var(--text)' : '3px solid transparent' }} />
           ))}
         </div>
+        </>}
       </section>
 
       <section className="card col">

@@ -173,7 +173,7 @@ export default function Home() {
 
       <section className="card row top" aria-label={L('Conseil du coach', 'Coach tip')}>
         <span className="icon-btn sm" style={{ background: tip.kind === 'up' ? 'var(--accent)' : 'var(--card2)', color: tip.kind === 'up' ? 'var(--on-accent)' : 'var(--accent)' }}>
-          <Icon name={tip.kind === 'up' ? 'trophy' : tip.kind === 'rest' ? 'timer' : 'sparkle'} size={18} />
+          <Icon name={tip.kind === 'up' ? 'trophy' : tip.kind === 'rest' ? 'timer' : 'chart'} size={18} />
         </span>
         <div className="grow">
           <p className="tiny muted">{L('Conseil du coach', 'Coach tip')}</p>

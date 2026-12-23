@@ -6,14 +6,14 @@ const BACK: MuscleCode[] = ['dorsaux', 'milieu_dos', 'trapezes', 'lombaires', 't
 const FRONT: MuscleCode[] = ['pecs', 'abdos', 'biceps', 'quadriceps'];
 
 /** Silhouette avec muscles principaux (plein) et secondaires (atténués). */
-export function MuscleMap({ p, s, size = 56, view = 'auto', cardio = false, bg = '#22252c' }:
+export function MuscleMap({ p, s, size = 56, view = 'auto', cardio = false, bg = 'var(--card2)' }:
   { p: MuscleCode[]; s: MuscleCode[]; size?: number; view?: 'auto' | 'avant' | 'dos'; cardio?: boolean; bg?: string }) {
   let v = view;
   if (v === 'auto') v = p.some((m) => BACK.includes(m)) && !p.some((m) => FRONT.includes(m)) ? 'dos' : 'avant';
   const front = v === 'avant';
   const A = 'var(--accent)';
   const SOFT = 'color-mix(in srgb, var(--accent) 45%, transparent)';
-  const base = '#3d424c';
+  const base = 'var(--mm-base, #3d424c)';
   const tone = (...keys: MuscleCode[]) => (keys.some((k) => p.includes(k)) ? A : cardio || keys.some((k) => s.includes(k)) ? SOFT : base);
   const c = {
     ep: tone('epaules'),
@@ -33,11 +33,11 @@ export function MuscleMap({ p, s, size = 56, view = 'auto', cardio = false, bg =
     <div style={{ width: size, height: size, borderRadius: Math.round(size * 0.24), background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}
       role="img" aria-label={[...p, ...s].join(', ')}>
       <svg width={Math.round((h * 100) / 124)} height={h} viewBox="0 0 100 124" aria-hidden="true">
-        <circle cx="50" cy="12" r="8" fill="#4a505b" />
-        <rect x="46" y="18" width="8" height="7" fill="#4a505b" />
-        <path d="M31 26 Q50 21 69 26 L66 68 L34 68 Z" fill="#3d424c" />
-        <circle cx="23" cy="76" r="3.5" fill="#4a505b" /><circle cx="77" cy="76" r="3.5" fill="#4a505b" />
-        <path d="M34 67 L66 67 L65 81 L35 81 Z" fill="#30343c" />
+        <circle cx="50" cy="12" r="8" fill="var(--mm-head, #4a505b)" />
+        <rect x="46" y="18" width="8" height="7" fill="var(--mm-head, #4a505b)" />
+        <path d="M31 26 Q50 21 69 26 L66 68 L34 68 Z" fill="var(--mm-base, #3d424c)" />
+        <circle cx="23" cy="76" r="3.5" fill="var(--mm-head, #4a505b)" /><circle cx="77" cy="76" r="3.5" fill="var(--mm-head, #4a505b)" />
+        <path d="M34 67 L66 67 L65 81 L35 81 Z" fill="var(--mm-hip, #30343c)" />
         <ellipse cx="30" cy="31" rx="7" ry="6" fill={c.ep} /><ellipse cx="70" cy="31" rx="7" ry="6" fill={c.ep} />
         <rect x="21.5" y="36" width="8.5" height="18" rx="4.25" fill={c.bras} /><rect x="70" y="36" width="8.5" height="18" rx="4.25" fill={c.bras} />
         <rect x="19.5" y="56" width="7.5" height="17" rx="3.75" fill={c.ab} /><rect x="73" y="56" width="7.5" height="17" rx="3.75" fill={c.ab} />
@@ -78,7 +78,7 @@ export function Cover({ ex }: { ex: Exercise }) {
   return (
     <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
       <div style={{ position: 'absolute', inset: 0 }} className="cover-img"><Img srcs={srcs} alt="" onFail={() => setFailed(true)} /></div>
-      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(14,15,18,.55) 0%, rgba(14,15,18,.25) 35%, rgba(14,15,18,.92) 78%, #1a1c21 100%)' }} />
+      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,.2) 35%, rgba(0,0,0,.88) 78%, var(--hero-end, #1a1c21) 100%)' }} />
     </div>
   );
 }
