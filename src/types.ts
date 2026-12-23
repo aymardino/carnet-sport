@@ -204,3 +204,77 @@ export interface Settings {
   notifAsked?: boolean;
   profile: Profile;
 }
+
+/* ---------------- Nutrition ---------------- */
+
+export type MealKey = 'petitdej' | 'dejeuner' | 'diner' | 'collation';
+
+export interface Macros {
+  kcal: number;
+  p: number;
+  c: number;
+  f: number;
+  fib?: number;
+}
+
+export type FoodSource = 'base' | 'off' | 'perso' | 'ia';
+
+export interface Food {
+  id: string;
+  fr: string;
+  en?: string;
+  brand?: string;
+  /** valeurs pour 100 g (ou 100 ml) */
+  per100: Macros;
+  portion?: { label: Txt; g: number };
+  source: FoodSource;
+  barcode?: string;
+  img?: string;
+}
+
+export interface FoodLog {
+  id: string;
+  date: string;
+  meal: MealKey;
+  foodId?: string;
+  name: string;
+  brand?: string;
+  g: number;
+  m: Macros;
+  source: FoodSource;
+}
+
+export interface SavedMeal {
+  id: string;
+  name: string;
+  items: Omit<FoodLog, 'id' | 'date' | 'meal'>[];
+}
+
+export interface NutriProfile {
+  sexe: 'homme' | 'femme';
+  age: number;
+  taille: number;
+  /** poids de départ (la moyenne des pesées prend le relais) */
+  poids: number;
+  /** 1 sédentaire … 5 très actif */
+  activite: 1 | 2 | 3 | 4 | 5;
+  goal: 'seche' | 'maintien' | 'prise';
+  /** rythme visé en % du poids par semaine (négatif = perte) */
+  rate: number;
+  protKg: number;
+  carbCycling: boolean;
+  /** ajustement cumulé du coach (kcal) */
+  adjust: number;
+  prefs: string;
+  /** lundi de la dernière revue hebdo (AAAA-MM-JJ) */
+  lastReview?: string;
+}
+
+export interface AiMealItem { name: string; g: number; kcal: number; p: number; c: number; f: number }
+export interface AiMeal { meal: MealKey; name: string; items: AiMealItem[] }
+export interface MealPlan {
+  createdAt: number;
+  days: { label: string; meals: AiMeal[] }[];
+  shopping: string[];
+  tips: string[];
+}

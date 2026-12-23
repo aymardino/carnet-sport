@@ -17,7 +17,7 @@ function ProgramCard({ p, active }: { p: Program; active: boolean }) {
       <div className="grow">
         <div className="row" style={{ gap: 6, marginBottom: 3 }}>
           {active && <span className="tag accent">{L('ACTIF', 'ACTIVE')}</span>}
-          {p.ai && <span className="tag cyan">IA</span>}
+          {p.ai && <span className="tag cyan">{L('IA', 'AI')}</span>}
           {!p.builtin && !p.ai && <span className="tag">{L('PERSO', 'MINE')}</span>}
           <span className="tag">{tx(GOALS[p.goal])}</span>
         </div>
@@ -69,7 +69,10 @@ export default function Library() {
     <div className="page">
       <div className="row between">
         <h1 className="h1">{L('Séances', 'Workouts')}</h1>
-        <Link to="/creer" className="btn primary">+ {L('Créer', 'Create')}</Link>
+        <div className="row" style={{ gap: 8 }}>
+          <Link to="/exercices" className="btn"><Icon name="dumbbell" size={16} />{L('Exercices', 'Exercises')}</Link>
+          <Link to="/creer" className="btn primary">+ {L('Créer', 'Create')}</Link>
+        </div>
       </div>
       <div className="seg" role="tablist">
         {[['programmes', L('Programmes', 'Programs')], ['seances', L('Séances', 'Sessions')], ['mes', L('Mes séances', 'Mine')]].map(([id, l]) => (

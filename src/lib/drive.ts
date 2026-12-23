@@ -133,6 +133,10 @@ export function driveStale(): boolean {
   const s = useStore.getState();
   const d = s.settings.drive;
   if (!driveConfigured() || !d?.enabled) return false;
-  const lastData = Math.max(0, ...s.sessions.map((x) => x.end ?? x.start), ...s.body.map((b) => new Date(b.date + 'T00:00').getTime()));
+  // journal alimentaire : on ne relance la sauvegarde que pour les jours terminés (sinon un rappel à chaque repas)
+  const todayStart = new Date(new Date().toDateString()).getTime();
+  const lastFood = s.foodLog.reduce((m, l) => Math.max(m, new Date(l.date + 'T23:59').getTime()), 0);
+  const lastData = Math.max(0, ...s.sessions.map((x) => x.end ?? x.start), ...s.body.map((b) => new Date(b.date + 'T00:00').getTime()),
+    lastFood && lastFood < todayStart ? lastFood : 0);
   return !d.lastSync || d.lastSync < lastData;
 }

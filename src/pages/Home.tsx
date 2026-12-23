@@ -11,6 +11,8 @@ import { useStartWorkout } from '../lib/useStart';
 import { WEEKDAYS } from '../lib/labels';
 import { Icon, Logo, Sheet, toast } from '../components/ui';
 import { Cover, Thumb } from '../components/Media';
+import { KcalRing } from '../components/Nutri';
+import { fmtKcal, mealNow, sum, targetsFor } from '../lib/nutrition';
 
 export default function Home() {
   const { L, tx, lang } = useL();
@@ -22,6 +24,8 @@ export default function Home() {
   const activeProgram = useStore((s) => s.activeProgram);
   const body = useStore((s) => s.body);
   const settings = useStore((s) => s.settings);
+  const nutri = useStore((s) => s.nutri);
+  const foodLog = useStore((s) => s.foodLog);
   const [, tick] = useState(0);
   useEffect(() => {
     if (!active) return;
@@ -59,6 +63,10 @@ export default function Home() {
   const tip = coachTip(plan?.template, sessions, settings, lang, phase?.kind === 'decharge', !!plan?.rest);
   const heroEx = plan?.template?.items[0] ? getEx(plan.template.items[0].ex) : getEx('Barbell_Bench_Press_-_Medium_Grip');
   const showGo = params.get('go') === '1';
+  const todayIso = today();
+  const eaten = sum(foodLog.filter((l) => l.date === todayIso));
+  const nt = nutri ? targetsFor(now) : null;
+  const go = (to: string) => { setParams({}); nav(to); };
 
   return (
     <div className="page">
@@ -158,6 +166,37 @@ export default function Home() {
         {tip.ex && <Link to={`/exercice/${tip.ex}`} className="icon-btn sm" style={{ background: 'none' }} aria-label={L('Voir l\'exercice', 'See exercise')}><Icon name="next" size={18} /></Link>}
       </section>
 
+      <section className="card col" style={{ gap: 12 }} aria-label={L('Nutrition du jour', 'Today\'s nutrition')}>
+        <Link to="/nutrition" className="row between" style={{ color: 'inherit' }}>
+          <h2 className="h3">{L('Nutrition du jour', 'Today\'s nutrition')}</h2>
+          <span className="row small muted" style={{ gap: 2 }}>{L('Journal', 'Diary')}<Icon name="next" size={16} /></span>
+        </Link>
+        {nt ? (
+          <div className="row" style={{ gap: 14 }}>
+            <Link to="/nutrition" aria-label={L('Ouvrir le journal', 'Open the diary')}><KcalRing eaten={eaten.kcal} target={nt.kcal} size={112} /></Link>
+            <div className="col grow" style={{ gap: 7 }}>
+              {([[L('Protéines', 'Protein'), eaten.p, nt.p, 'var(--accent)'], [L('Glucides', 'Carbs'), eaten.c, nt.c, 'var(--cyan)'], [L('Lipides', 'Fat'), eaten.f, nt.f, 'var(--orange)']] as const).map(([lab, e, t, col]) => (
+                <div key={lab} className="col" style={{ gap: 3 }}>
+                  <div className="row between xs"><span className="muted" style={{ fontWeight: 600 }}>{lab}</span><span className="num"><b>{Math.round(e)}</b><span className="muted"> / {t} g</span></span></div>
+                  <div className="progress" style={{ height: 6 }}><div style={{ width: `${t ? Math.min(100, (100 * e) / t) : 0}%`, background: col }} /></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="small soft">{L('Calories, macros, scan des produits et menus IA, au même endroit que tes séances.', 'Calories, macros, barcode scan and AI menus, right next to your workouts.')}</p>
+        )}
+        <div className="row">
+          {nt ? (
+            <Link to={`/nutrition/ajouter?repas=${mealNow()}`} className="btn primary" style={{ flex: 1 }}><Icon name="plus" size={16} stroke={2.6} />{L('Ajouter un repas', 'Log a meal')}</Link>
+          ) : (
+            <Link to="/nutrition/objectifs" className="btn primary" style={{ flex: 1 }}><Icon name="bolt" size={16} />{L('Calculer mes objectifs', 'Set my targets')}</Link>
+          )}
+          {nt && <Link to="/nutrition/ajouter?mode=photo" className="btn" style={{ flex: 'none', background: 'var(--card2)' }} aria-label={L('Photo du repas (IA)', 'Meal photo (AI)')}><Icon name="camera" size={18} /></Link>}
+        </div>
+        {nt && <p className="xs muted" style={{ marginTop: -4 }}>{fmtKcal(eaten.kcal, lang)} / {fmtKcal(nt.kcal, lang)} kcal{nt.kind === 'train' ? L(' · jour d\'entraînement', ' · training day') : nt.kind === 'rest' ? L(' · jour de repos', ' · rest day') : nt.kind === 'pause' ? L(' · pause régime', ' · diet break') : ''}</p>}
+      </section>
+
       <section className="card" aria-label={L('Cette semaine', 'This week')}>
         <div className="row between" style={{ marginBottom: 12 }}>
           <h2 className="h3">{L('Cette semaine', 'This week')}</h2>
@@ -171,23 +210,22 @@ export default function Home() {
             </div>
           ))}
         </div>
+        <div className="wkstats">
+          <div><b className="num">{monthCount}</b><span>{L('séances ce mois', 'workouts this month')}</span></div>
+          <div><b className="num">{fmtNum(weekVol / 1000, lang)} t</b><span>{L('cette semaine', 'this week')}</span></div>
+          {avgKg ? (
+            <Link to="/progres"><b className="num">{fmtNum(avgKg, lang)} kg</b><span>{L('moy. 7 jours', '7-day avg')}</span></Link>
+          ) : (
+            <div><b className="num">{fmtNum(monthKm, lang)} km</b><span>{L('ce mois', 'this month')}</span></div>
+          )}
+        </div>
       </section>
-
-      <div className="grid3">
-        <div className="card stat"><div className="v">{monthCount}</div><div className="l">{L('séances ce mois', 'workouts this month')}</div></div>
-        <div className="card stat"><div className="v">{fmtNum(weekVol / 1000, lang)} t</div><div className="l">{L('soulevées cette semaine', 'lifted this week')}</div></div>
-        {avgKg ? (
-          <Link to="/progres" className="card stat"><div className="v">{fmtNum(avgKg, lang)}</div><div className="l">{L('kg (moy. 7 j)', 'kg (7-day avg)')}</div></Link>
-        ) : (
-          <div className="card stat"><div className="v">{fmtNum(monthKm, lang)}</div><div className="l">{L('km ce mois', 'km this month')}</div></div>
-        )}
-      </div>
 
       <div className="grid3">
         <button className="card col tight" style={{ border: 0, alignItems: 'flex-start' }} onClick={() => start(undefined)}>
           <Icon name="plus" /><span className="small" style={{ fontWeight: 600 }}>{L('Séance libre', 'Free workout')}</span>
         </button>
-        <Link to="/coach" className="card col tight"><Icon name="sparkle" /><span className="small" style={{ fontWeight: 600 }}>{L('Coach IA', 'AI coach')}</span></Link>
+        <Link to="/nutrition/ajouter?mode=scan" className="card col tight"><Icon name="barcode" /><span className="small" style={{ fontWeight: 600 }}>{L('Scanner', 'Scan food')}</span></Link>
         <Link to="/progres?pesee=1" className="card col tight"><Icon name="scale" /><span className="small" style={{ fontWeight: 600 }}>{L('Me peser', 'Weigh in')}</span></Link>
       </div>
 
@@ -198,7 +236,7 @@ export default function Home() {
         </div>
         {sessions.length === 0 && <div className="empty small">{L('Tes séances apparaîtront ici.', 'Your workouts will show up here.')}</div>}
         <div className="list">
-          {sessions.slice(-4).reverse().map((s) => {
+          {sessions.slice(-3).reverse().map((s) => {
             const first = s.entries[0];
             return (
               <Link key={s.id} to={`/bilan/${s.id}`} className="card link" style={{ padding: 8 }}>
@@ -216,14 +254,24 @@ export default function Home() {
 
       {showGo && (
         <Sheet onClose={() => setParams({})}>
-          <h2 className="h2">{L('Démarrer', 'Start')}</h2>
+          <h2 className="h2">{L('Que fait-on ?', 'What\'s next?')}</h2>
+          <p className="tiny muted">{L('Entraînement', 'Training')}</p>
           {program && plan?.template && (
             <button className="btn primary lg block" onClick={() => { setParams({}); start(plan.template, program.id); }}>
               <Icon name="play" size={16} />{tx(plan.template.name)}
             </button>
           )}
-          <button className="btn lg block" onClick={() => { setParams({}); start(undefined); }}>{L('Séance libre', 'Free workout')}</button>
-          <button className="btn lg block ghost" onClick={() => { setParams({}); nav('/seances?tab=seances'); }}>{L('Choisir dans la bibliothèque', 'Pick from the library')}</button>
+          <div className="row">
+            <button className="btn lg" style={{ flex: 1 }} onClick={() => { setParams({}); start(undefined); }}>{L('Séance libre', 'Free workout')}</button>
+            <button className="btn lg" style={{ flex: 1 }} onClick={() => go('/seances?tab=seances')}>{L('Bibliothèque', 'Library')}</button>
+          </div>
+          <p className="tiny muted" style={{ marginTop: 6 }}>{L('Nutrition et corps', 'Nutrition & body')}</p>
+          <div className="grid2">
+            <button className="btn lg" onClick={() => go(`/nutrition/ajouter?repas=${mealNow()}`)}><Icon name="plate" size={18} />{L('Repas', 'Meal')}</button>
+            <button className="btn lg" onClick={() => go('/nutrition/ajouter?mode=scan')}><Icon name="barcode" size={18} />{L('Scanner', 'Scan')}</button>
+            <button className="btn lg" onClick={() => go('/nutrition/ajouter?mode=photo')}><Icon name="camera" size={18} />{L('Photo IA', 'AI photo')}</button>
+            <button className="btn lg" onClick={() => go('/progres?pesee=1')}><Icon name="scale" size={18} />{L('Me peser', 'Weigh in')}</button>
+          </div>
         </Sheet>
       )}
     </div>

@@ -17,7 +17,8 @@ export function makeBackup(): BackupFile {
     app: 'forge', version: 1, exportedAt: new Date().toISOString(),
     data: {
       templates: s.templates, programs: s.programs, sessions: s.sessions, body: s.body,
-      customExercises: s.customExercises, activeProgram: s.activeProgram, settings: { ...settings, apiKey: undefined }
+      customExercises: s.customExercises, activeProgram: s.activeProgram, settings: { ...settings, apiKey: undefined },
+      nutri: s.nutri, foodLog: s.foodLog, foods: s.foods, favorites: s.favorites, savedMeals: s.savedMeals, water: s.water, mealPlan: s.mealPlan
     }
   };
 }
@@ -63,7 +64,9 @@ export function applyBackup(parsed: BackupFile, mode: 'merge' | 'replace') {
     s.replaceAll({
       templates: d.templates ?? [], programs: d.programs ?? [], sessions: d.sessions ?? [], body: d.body ?? [],
       customExercises: d.customExercises ?? [], activeProgram: d.activeProgram ?? null, active: null,
-      settings: { ...s.settings, ...(d.settings ?? {}), apiKey: keepKey }
+      settings: { ...s.settings, ...(d.settings ?? {}), apiKey: keepKey },
+      nutri: d.nutri ?? null, foodLog: d.foodLog ?? [], foods: d.foods ?? [], favorites: d.favorites ?? [],
+      savedMeals: d.savedMeals ?? [], water: d.water ?? {}, mealPlan: d.mealPlan ?? null
     });
   } else {
     s.replaceAll({
@@ -71,6 +74,13 @@ export function applyBackup(parsed: BackupFile, mode: 'merge' | 'replace') {
       sessions: byId(s.sessions, d.sessions).sort((a, b) => a.start - b.start), body: byId(s.body, d.body).sort((a, b) => a.date.localeCompare(b.date)),
       customExercises: byId(s.customExercises, d.customExercises), activeProgram: d.activeProgram ?? s.activeProgram,
       active: s.active,
+      nutri: s.nutri ?? d.nutri ?? null,
+      foodLog: byId(s.foodLog, d.foodLog).sort((a, b) => a.date.localeCompare(b.date)),
+      foods: byId(d.foods, s.foods).slice(0, 250),
+      favorites: [...new Set([...s.favorites, ...(d.favorites ?? [])])],
+      savedMeals: byId(s.savedMeals, d.savedMeals),
+      water: { ...(d.water ?? {}), ...s.water },
+      mealPlan: s.mealPlan ?? d.mealPlan ?? null,
       settings: {
         ...s.settings,
         ...(d.settings?.targetKg ? { targetKg: d.settings.targetKg } : {}),
@@ -79,7 +89,8 @@ export function applyBackup(parsed: BackupFile, mode: 'merge' | 'replace') {
     });
   }
   return {
-    sessions: d.sessions?.length ?? 0, templates: d.templates?.length ?? 0, programs: d.programs?.length ?? 0, body: d.body?.length ?? 0
+    sessions: d.sessions?.length ?? 0, templates: d.templates?.length ?? 0, programs: d.programs?.length ?? 0, body: d.body?.length ?? 0,
+    meals: d.foodLog?.length ?? 0
   };
 }
 

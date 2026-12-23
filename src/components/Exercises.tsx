@@ -113,7 +113,7 @@ export function ExercisePicker({ onClose, onPick, single }: { onClose: () => voi
   );
 }
 
-async function compressImage(file: File, max = 640): Promise<string> {
+export async function compressImage(file: File, max = 640): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {

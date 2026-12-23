@@ -73,7 +73,7 @@ export default function ProgramDetail() {
         <div className="grow col" style={{ gap: 6 }}>
           <div className="row" style={{ gap: 6 }}>
             {isActive && <span className="tag accent">{L('ACTIF', 'ACTIVE')}</span>}
-            {p.ai && <span className="tag cyan">IA</span>}
+            {p.ai && <span className="tag cyan">{L('IA', 'AI')}</span>}
             <span className="tag">{tx(GOALS[p.goal])}</span>
           </div>
           <h1 className="display" style={{ fontSize: 24, lineHeight: 1.12 }}>{tx(p.name)}</h1>

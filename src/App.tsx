@@ -17,6 +17,10 @@ import Progress from './pages/Progress';
 import Settings from './pages/Settings';
 import Coach from './pages/Coach';
 import Onboarding from './pages/Onboarding';
+import Nutrition from './pages/Nutrition';
+import AddFood from './pages/AddFood';
+import NutritionGoals from './pages/NutritionGoals';
+import MealPlan from './pages/MealPlan';
 import { preloadDrive } from './lib/drive';
 import { clearRestNotif, ringRest } from './lib/restAlarm';
 import { exName, getEx } from './lib/exercises';
@@ -26,17 +30,18 @@ function Nav() {
   const { L } = useL();
   const loc = useLocation();
   const active = useStore((s) => s.active);
-  const hide = ['/entrainement', '/creer', '/nouveau-programme', '/coach'].some((p) => loc.pathname.startsWith(p));
+  const hide = ['/entrainement', '/creer', '/nouveau-programme', '/coach', '/nutrition/'].some((p) => loc.pathname.startsWith(p));
   if (hide) return null;
+  const inWorkouts = ['/seances', '/seance/', '/programme/', '/exercice'].some((p) => loc.pathname.startsWith(p));
   return (
     <nav className="nav" aria-label={L('Navigation principale', 'Main navigation')}>
       <div>
         <NavLink to="/" end><Icon name="home" size={22} />{L('Accueil', 'Home')}</NavLink>
-        <NavLink to="/seances"><Icon name="grid" size={22} />{L('Séances', 'Workouts')}</NavLink>
-        <NavLink to={active ? '/entrainement' : '/?go=1'} className="fab" aria-label={active ? L('Reprendre la séance', 'Resume workout') : L('Démarrer', 'Start')}>
+        <NavLink to="/seances" className={() => (inWorkouts ? 'active' : '')}><Icon name="grid" size={22} />{L('Séances', 'Workouts')}</NavLink>
+        <NavLink to={active ? '/entrainement' : '/?go=1'} className="fab" aria-label={active ? L('Reprendre la séance', 'Resume workout') : L('Ajouter : séance, repas, pesée', 'Add: workout, meal, weigh-in')}>
           <Icon name={active ? 'timer' : 'plus'} size={26} stroke={2.6} />
         </NavLink>
-        <NavLink to="/exercices"><Icon name="dumbbell" size={22} />{L('Exercices', 'Exercises')}</NavLink>
+        <NavLink to="/nutrition"><Icon name="apple" size={22} />{L('Nutrition', 'Nutrition')}</NavLink>
         <NavLink to="/progres"><Icon name="chart" size={22} />{L('Progrès', 'Progress')}</NavLink>
       </div>
     </nav>
@@ -108,6 +113,10 @@ export default function App() {
           <Route path="/progres" element={<Progress />} />
           <Route path="/reglages" element={<Settings />} />
           <Route path="/coach" element={<Coach />} />
+          <Route path="/nutrition" element={<Nutrition />} />
+          <Route path="/nutrition/ajouter" element={<AddFood />} />
+          <Route path="/nutrition/objectifs" element={<NutritionGoals />} />
+          <Route path="/nutrition/plan" element={<MealPlan />} />
           <Route path="*" element={<Home />} />
         </Routes>
       </div>

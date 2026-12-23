@@ -154,6 +154,11 @@ textarea.input { height: auto; min-height: 80px; padding: 11px 13px; resize: ver
 
 .wk { display: flex; justify-content: space-between; }
 .wk > div { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 38px; }
+.wkstats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wkstats > * { display: flex; flex-direction: column; gap: 2px; color: inherit; text-decoration: none; }
+.wkstats > * + * { padding-left: 12px; border-left: 1px solid var(--line); }
+.wkstats b { font-family: var(--display); font-size: 17px; }
+.wkstats span { font-size: 11px; color: var(--muted); }
 .dot { width: 30px; height: 30px; border-radius: 15px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; }
 .dot.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .dot.today { border-color: var(--accent); }

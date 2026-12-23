@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
 import type {
-  ActiveProgram, BodyEntry, Exercise, Lang, Program, Session, Settings, Template
+  ActiveProgram, BodyEntry, Exercise, Food, FoodLog, Lang, MealPlan, NutriProfile, Program, SavedMeal, Session, Settings, Template
 } from '../types';
 
 /* Stockage IndexedDB : plus robuste et plus spacieux que localStorage. */
@@ -35,6 +35,14 @@ export interface Data {
   active: Session | null;
   activeProgram: ActiveProgram | null;
   settings: Settings;
+  /* nutrition */
+  nutri: NutriProfile | null;
+  foodLog: FoodLog[];
+  foods: Food[];
+  favorites: string[];
+  savedMeals: SavedMeal[];
+  water: Record<string, number>;
+  mealPlan: MealPlan | null;
 }
 
 interface Actions {
@@ -54,11 +62,22 @@ interface Actions {
   saveCustomExercise: (e: Exercise) => void;
   deleteCustomExercise: (id: string) => void;
   replaceAll: (d: Partial<Data>) => void;
+  setNutri: (n: NutriProfile | null) => void;
+  addLogs: (l: FoodLog[]) => void;
+  updateLog: (l: FoodLog) => void;
+  deleteLog: (id: string) => void;
+  rememberFood: (f: Food) => void;
+  toggleFavorite: (id: string) => void;
+  saveMeal: (m: SavedMeal) => void;
+  deleteMeal: (id: string) => void;
+  setWater: (date: string, ml: number) => void;
+  setMealPlan: (p: MealPlan | null) => void;
 }
 
 export const EMPTY: Data = {
   templates: [], programs: [], sessions: [], body: [], customExercises: [],
-  active: null, activeProgram: null, settings: DEFAULT_SETTINGS
+  active: null, activeProgram: null, settings: DEFAULT_SETTINGS,
+  nutri: null, foodLog: [], foods: [], favorites: [], savedMeals: [], water: {}, mealPlan: null
 };
 
 const upsert = <T extends { id: string }>(list: T[], item: T) => {
@@ -100,7 +119,18 @@ export const useStore = create<Data & Actions>()(
       deleteBody: (id) => set({ body: get().body.filter((b) => b.id !== id) }),
       saveCustomExercise: (e) => set({ customExercises: upsert(get().customExercises, e) }),
       deleteCustomExercise: (id) => set({ customExercises: get().customExercises.filter((e) => e.id !== id) }),
-      replaceAll: (d) => set({ ...d, settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? get().settings) } })
+      replaceAll: (d) => set({ ...d, settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? get().settings) } }),
+      setNutri: (n) => set({ nutri: n }),
+      addLogs: (l) => set({ foodLog: [...get().foodLog, ...l] }),
+      updateLog: (l) => set({ foodLog: upsert(get().foodLog, l) }),
+      deleteLog: (id) => set({ foodLog: get().foodLog.filter((x) => x.id !== id) }),
+      // aliments récents / scannés / perso, gardés pour les retrouver vite (250 max)
+      rememberFood: (f) => set({ foods: [f, ...get().foods.filter((x) => x.id !== f.id)].slice(0, 250) }),
+      toggleFavorite: (id) => set({ favorites: get().favorites.includes(id) ? get().favorites.filter((x) => x !== id) : [id, ...get().favorites] }),
+      saveMeal: (m) => set({ savedMeals: upsert(get().savedMeals, m) }),
+      deleteMeal: (id) => set({ savedMeals: get().savedMeals.filter((x) => x.id !== id) }),
+      setWater: (date, ml) => set({ water: { ...get().water, [date]: Math.max(0, ml) } }),
+      setMealPlan: (p) => set({ mealPlan: p })
     }),
     {
       name: 'carnet-sport',

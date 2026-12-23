@@ -75,7 +75,7 @@ export class AiError extends Error {
   constructor(public code: 'nokey' | 'auth' | 'quota' | 'network' | 'format' | 'api', msg?: string) { super(msg ?? code); }
 }
 
-export async function askClaude(system: string, prompt: string, maxTokens = 8000): Promise<string> {
+export async function askClaude(system: string, prompt: string | unknown[], maxTokens = 8000): Promise<string> {
   const st = useStore.getState().settings;
   if (!st.apiKey) throw new AiError('nokey');
   let res: Response;

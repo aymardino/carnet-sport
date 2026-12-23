@@ -14,6 +14,10 @@ Forge — suivi de séances de sport, gratuit, sans compte : **tes données rest
 - **Suivi du corps** : pesées, moyenne par semaine, écart, tour de taille, objectif de poids.
 - **Records et historique** : 1RM estimé, meilleure série, courbes par exercice.
 - **Coach IA (Claude)** : génère un programme complet à partir de ton profil, de ton objectif et de ton matériel.
+- **Nutrition** (onglet Nutrition) : objectif calorique et macros calculés pour toi (Mifflin-St Jeor), journal par repas, ~140 aliments de base (dont plantain, attiéké, igname, foufou…), recherche et **scan de code-barres** via Open Food Facts, favoris, repas enregistrés, eau.
+  - **Glucides selon les séances** : plus de glucides les jours d'entraînement, moins les jours de repos, même total sur la semaine. Pendant une « pause régime » du programme, les calories passent au maintien.
+  - **Objectif auto selon la pesée** : chaque lundi, le coach compare ta moyenne de poids des deux semaines précédentes à ton rythme visé et propose ±120 kcal.
+  - **Photo du repas (IA)** et **plan de repas IA** avec liste de courses, selon tes préférences (halal, végétarien, cuisine africaine, budget…), avec ta clé API.
 - **Hors ligne** et installable sur l'écran d'accueil (PWA). Français / anglais.
 
 ## Tes données
@@ -66,11 +70,13 @@ Pour ouvrir le coach IA à d'autres personnes sans partager ta clé, il faudra u
 Photos et consignes en anglais : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense, voir `scripts/free-exercise-db.LICENSE`).
 Traductions françaises : `scripts/noms-fr.txt`. Pour régénérer `src/data/exercises.json` : `npm run data`.
 
+Produits du commerce : [Open Food Facts](https://world.openfoodfacts.org) (ODbL), interrogé directement depuis le téléphone. Aliments de base (`src/data/foods.ts`) : valeurs moyennes indicatives.
+
 ---
 
 ## English
 
-Forge is a free, offline-first workout tracker (PWA) in English and French: 922 exercises with photos and muscle maps, 49 ready-made sessions and 16 programs, a session and program builder, an automatic double-progression coach, deload phases, rest timer, body-weight tracking, records, and an AI coach powered by Claude (bring your own Anthropic API key, stored on the device only).
+Forge is a free, offline-first workout tracker (PWA) in English and French: 922 exercises with photos and muscle maps, 49 ready-made sessions and 16 programs, a session and program builder, an automatic double-progression coach, deload phases, rest timer, body-weight tracking, records, and an AI coach powered by Claude (bring your own Anthropic API key, stored on the device only). It also includes a full nutrition diary: personal calorie and macro targets, carb cycling around training days, weekly auto-adjustment from your weigh-ins, food search and barcode scanning (Open Food Facts), AI meal-photo estimates and AI meal plans with a shopping list.
 
 Run locally with `npm install && npm run dev`. Deploy for free with GitHub Pages (Settings → Pages → Source: GitHub Actions), Vercel or Netlify (build `npm run build`, output `dist`).
 

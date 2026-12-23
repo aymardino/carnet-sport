@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { NutriProfile } from '../types';
+import { useStore } from '../lib/store';
+import { useL, fmtNum } from '../lib/i18n';
+import { computeTargets, fmtKcal, refWeight } from '../lib/nutrition';
+import { Icon, NumInput, TopBar, toast } from '../components/ui';
+
+const RATES: Record<NutriProfile['goal'], { v: number; fr: string; en: string }[]> = {
+  seche: [{ v: -0.5, fr: 'Douce (−0,5 %/sem)', en: 'Gentle (−0.5%/wk)' }, { v: -0.75, fr: 'Normale (−0,75 %/sem)', en: 'Normal (−0.75%/wk)' }, { v: -1, fr: 'Rapide (−1 %/sem)', en: 'Fast (−1%/wk)' }],
+  maintien: [{ v: 0, fr: 'Maintien', en: 'Maintain' }],
+  prise: [{ v: 0.25, fr: 'Propre (+0,25 %/sem)', en: 'Lean (+0.25%/wk)' }, { v: 0.5, fr: 'Rapide (+0,5 %/sem)', en: 'Fast (+0.5%/wk)' }]
+};
+
+export default function NutritionGoals() {
+  const { L, lang } = useL();
+  const nav = useNavigate();
+  const saved = useStore((s) => s.nutri);
+  const setNutri = useStore((s) => s.setNutri);
+  const body = useStore((s) => s.body);
+  const profile = useStore((s) => s.settings.profile);
+  const target = useStore((s) => s.settings.targetKg);
+  const lastKg = [...body].reverse().find((b) => b.kg)?.kg;
+  const [n, setN] = useState<NutriProfile>(saved ?? {
+    sexe: profile.sexe ?? 'homme', age: profile.age ?? 30, taille: profile.taille ?? 175, poids: lastKg ?? profile.poids ?? 80,
+    activite: 3, goal: target && lastKg && target < lastKg ? 'seche' : 'maintien', rate: target && lastKg && target < lastKg ? -0.75 : 0,
+    protKg: 2, carbCycling: true, adjust: 0, prefs: ''
+  });
+  const up = (p: Partial<NutriProfile>) => setN((x) => ({ ...x, ...p }));
+  const kg = saved ? refWeight(n, body) : n.poids;
+  const t = computeTargets(n, kg);
+  const tTrain = computeTargets(n, kg, { training: true, perWeek: 5, scheduled: true });
+  const tRest = computeTargets(n, kg, { training: false, perWeek: 5, scheduled: true });
+  const ACTS = [
+    [L('Sédentaire', 'Sedentary'), L('bureau, peu de marche', 'desk job, little walking')],
+    [L('Légèrement actif', 'Lightly active'), L('1 à 3 séances / sem.', '1–3 workouts / wk')],
+    [L('Actif', 'Active'), L('3 à 5 séances / sem.', '3–5 workouts / wk')],
+    [L('Très actif', 'Very active'), L('6-7 séances ou métier physique', '6–7 workouts or physical job')],
+    [L('Extrêmement actif', 'Extremely active'), L('athlète, 2 séances / jour', 'athlete, twice a day')]
+  ];
+  const save = () => {
+    setNutri({ ...n, adjust: saved && saved.goal === n.goal && saved.rate === n.rate ? n.adjust : 0 });
+    toast(L('Objectifs enregistrés', 'Targets saved'));
+    nav('/nutrition', { replace: true });
+  };
+  return (
+    <div className="page no-nav" style={{ paddingBottom: 110 }}>
+      <TopBar title={L('Objectifs nutrition', 'Nutrition targets')} />
+      <section className="card col" style={{ alignItems: 'center', textAlign: 'center' }}>
+        <p className="tiny muted">{L('Ton objectif quotidien', 'Your daily target')}</p>
+        <p className="display num" style={{ fontSize: 40 }}>{fmtKcal(t.kcal, lang)} <span className="h2 muted">kcal</span></p>
+        <p className="small soft">{L('Protéines', 'Protein')} {t.p} g · {L('Glucides', 'Carbs')} {t.c} g · {L('Lipides', 'Fat')} {t.f} g</p>
+        <p className="xs muted">{L(`Maintien estimé : ${fmtKcal(t.maint, lang)} kcal`, `Estimated maintenance: ${fmtKcal(t.maint, 'en')} kcal`)}{n.adjust ? L(` · ajustement du coach : ${n.adjust > 0 ? '+' : ''}${n.adjust} kcal`, ` · coach adjustment: ${n.adjust > 0 ? '+' : ''}${n.adjust} kcal`) : ''}</p>
+        {n.carbCycling && (
+          <p className="xs soft">{L(`Jour d'entraînement : ${fmtKcal(tTrain.kcal, lang)} kcal (${tTrain.c} g de glucides) · jour de repos : ${fmtKcal(tRest.kcal, lang)} kcal (${tRest.c} g)`,
+            `Training day: ${fmtKcal(tTrain.kcal, 'en')} kcal (${tTrain.c} g carbs) · rest day: ${fmtKcal(tRest.kcal, 'en')} kcal (${tRest.c} g)`)}</p>
+        )}
+      </section>
+
+      <div className="field"><span>{L('OBJECTIF', 'GOAL')}</span>
+        <div className="seg">
+          {([['seche', L('Sèche', 'Cut')], ['maintien', L('Maintien', 'Maintain')], ['prise', L('Prise de muscle', 'Bulk')]] as const).map(([k, l]) => (
+            <button key={k} className={n.goal === k ? 'on' : ''} onClick={() => up({ goal: k, rate: RATES[k][Math.min(1, RATES[k].length - 1)].v })}>{l}</button>
+          ))}
+        </div></div>
+      {n.goal !== 'maintien' && (
+        <div className="field"><span>{L('RYTHME', 'PACE')}</span>
+          <div className="chips wrap">{RATES[n.goal].map((r) => <button key={r.v} className={`chip ${n.rate === r.v ? 'on' : ''}`} onClick={() => up({ rate: r.v })}>{lang === 'en' ? r.en : r.fr}</button>)}</div>
+          <p className="xs muted">{L(`Soit environ ${fmtNum(Math.abs((n.rate / 100) * kg), lang, 2)} kg par semaine.`, `About ${fmtNum(Math.abs((n.rate / 100) * kg), 'en', 2)} kg per week.`)}</p>
+        </div>
+      )}
+      <div className="grid2">
+        <div className="field"><span>{L('SEXE', 'SEX')}</span>
+          <div className="seg"><button className={n.sexe === 'homme' ? 'on' : ''} onClick={() => up({ sexe: 'homme' })}>{L('Homme', 'Male')}</button><button className={n.sexe === 'femme' ? 'on' : ''} onClick={() => up({ sexe: 'femme' })}>{L('Femme', 'Female')}</button></div></div>
+        <label className="field"><span>{L('ÂGE', 'AGE')}</span><NumInput className="input" inputMode="numeric" value={n.age} onValue={(v) => up({ age: v ?? 0 })} /></label>
+        <label className="field"><span>{L('TAILLE (CM)', 'HEIGHT (CM)')}</span><NumInput className="input" inputMode="numeric" value={n.taille} onValue={(v) => up({ taille: v ?? 0 })} /></label>
+        <label className="field"><span>{L('POIDS (KG)', 'WEIGHT (KG)')}</span><NumInput className="input" inputMode="decimal" value={n.poids} onValue={(v) => up({ poids: v ?? 0 })} /></label>
+      </div>
+      {saved && <p className="xs muted" style={{ marginTop: -8 }}>{L(`Le calcul utilise ta moyenne de pesées (${fmtNum(kg, lang)} kg) dès que tu te pèses.`, `Calculations use your weigh-in average (${fmtNum(kg, 'en')} kg) once you weigh in.`)}</p>}
+      <div className="field"><span>{L('ACTIVITÉ (SPORT COMPRIS)', 'ACTIVITY (INCLUDING TRAINING)')}</span>
+        <div className="list">
+          {ACTS.map(([a, b], i) => (
+            <button key={i} className={`card link ${n.activite === i + 1 ? 'outline-accent' : ''}`} style={{ border: 0, textAlign: 'left', padding: 12 }} onClick={() => up({ activite: (i + 1) as NutriProfile['activite'] })}>
+              <div className="grow"><p className="small" style={{ fontWeight: 600 }}>{a}</p><p className="xs muted">{b}</p></div>
+              {n.activite === i + 1 && <Icon name="check" className="accent" />}
+            </button>
+          ))}
+        </div></div>
+      <div className="field"><span>{L('PROTÉINES PAR KG DE POIDS', 'PROTEIN PER KG OF BODYWEIGHT')}</span>
+        <div className="chips wrap">{[1.6, 1.8, 2, 2.2].map((v) => <button key={v} className={`chip ${n.protKg === v ? 'on' : ''}`} onClick={() => up({ protKg: v })}>{fmtNum(v, lang)} g</button>)}</div>
+        <p className="xs muted">{L('En sèche, 2 g/kg aide à garder ses muscles.', 'When cutting, 2 g/kg helps keep muscle.')}</p></div>
+      <label className="card switch"><span className="small"><b>{L('Glucides selon les séances', 'Carbs by training day')}</b><br /><span className="muted xs">{L('Plus les jours d\'entraînement, moins les jours de repos (même total sur la semaine).', 'More on training days, less on rest days (same weekly total).')}</span></span>
+        <input type="checkbox" checked={n.carbCycling} onChange={(e) => up({ carbCycling: e.target.checked })} /></label>
+      <label className="field"><span>{L('PRÉFÉRENCES ET CONTRAINTES (POUR LES MENUS IA)', 'PREFERENCES & RESTRICTIONS (FOR AI MENUS)')}</span>
+        <textarea className="input" value={n.prefs} onChange={(e) => up({ prefs: e.target.value })} placeholder={L('Ex. : halal, pas de lactose, cuisine africaine, budget serré, 20 min max…', 'E.g. halal, lactose-free, African cuisine, tight budget, 20 min max…')} /></label>
+      <p className="xs muted">{L('Estimation basée sur la formule de Mifflin-St Jeor. Ce n\'est pas un avis médical.', 'Estimate based on the Mifflin-St Jeor formula. This is not medical advice.')}</p>
+      <div className="sticky-bottom"><div><button className="btn primary lg block" onClick={save}>{L('Enregistrer mes objectifs', 'Save my targets')}</button></div></div>
+    </div>
+  );
+}

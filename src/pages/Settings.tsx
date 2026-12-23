@@ -6,6 +6,7 @@ import { driveBackup, driveConfigured, driveDisconnect, driveRestore } from '../
 import { askNotif, beep, notifGranted, notifSupported, ringRest, unlockAudio } from '../lib/restAlarm';
 import { fmtDay, fmtSec } from '../lib/dates';
 import { libraryCount } from '../lib/exercises';
+import { Link } from 'react-router-dom';
 import { Icon, TopBar, toast } from '../components/ui';
 
 const ACCENTS = ['#C6F432', '#5CC8FF', '#FF8A5C', '#B69CFF', '#FFD84D'];
@@ -82,6 +83,12 @@ export default function Settings() {
         <p className="xs muted">{L('Les incréments servent au coach de progression : quand toutes tes séries atteignent le haut de la fourchette, il ajoute cette charge.', 'Increments feed the progression coach: when every set hits the top of the rep range, it adds this weight.')}</p>
       </section>
 
+      <Link to="/nutrition/objectifs" className="card link">
+        <span className="icon-btn sm" style={{ background: 'var(--card2)', color: 'var(--accent)' }}><Icon name="apple" size={18} /></span>
+        <div className="grow"><p className="h3">{L('Nutrition', 'Nutrition')}</p><p className="xs muted">{L('Objectifs caloriques, macros, préférences alimentaires', 'Calorie targets, macros, food preferences')}</p></div>
+        <Icon name="next" />
+      </Link>
+
       <section className="card col">
         <h2 className="h3 row"><Icon name="upload" size={18} className="accent" />{L('Sauvegarde automatique Google Drive', 'Automatic Google Drive backup')}</h2>
         {!driveConfigured() ? (
@@ -129,7 +136,7 @@ export default function Settings() {
           if (mode === 'replace' && !window.confirm(L('Remplacer toutes tes données par ce fichier ?', 'Replace all your data with this file?'))) return;
           try {
             const r = await importBackup(f, mode);
-            toast(L(`Importé : ${r.sessions} séances, ${r.programs} programmes, ${r.body} mesures`, `Imported: ${r.sessions} workouts, ${r.programs} programs, ${r.body} entries`));
+            toast(L(`Importé : ${r.sessions} séances, ${r.programs} programmes, ${r.body} mesures, ${r.meals} aliments`, `Imported: ${r.sessions} workouts, ${r.programs} programs, ${r.body} entries, ${r.meals} foods`));
           } catch {
             toast(L('Fichier non reconnu', 'File not recognised'));
           }
@@ -142,8 +149,8 @@ export default function Settings() {
 
       <section className="card col">
         <h2 className="h3 row"><Icon name="sparkle" size={18} className="accent" />{L('Coach IA (Claude)', 'AI coach (Claude)')}</h2>
-        <p className="small soft">{L('Colle ta clé API Anthropic pour générer des programmes sur mesure. Elle reste sur ce téléphone et n\'est jamais exportée. Chaque génération est facturée sur ton compte Anthropic.',
-          'Paste your Anthropic API key to generate tailor-made programs. It stays on this phone and is never exported. Each generation is billed to your Anthropic account.')}</p>
+        <p className="small soft">{L('Colle ta clé API Anthropic pour les programmes sur mesure, l\'analyse de photos de repas et les plans de repas. Elle reste sur ce téléphone et n\'est jamais exportée. Chaque génération est facturée sur ton compte Anthropic.',
+          'Paste your Anthropic API key for tailor-made programs, meal-photo analysis and meal plans. It stays on this phone and is never exported. Each generation is billed to your Anthropic account.')}</p>
         <div className="row">
           <input className="input" type={showKey ? 'text' : 'password'} value={st.apiKey ?? ''} onChange={(e) => set({ apiKey: e.target.value.trim() || undefined })} placeholder="sk-ant-…" autoComplete="off" aria-label={L('Clé API', 'API key')} />
           <button className="btn sm" style={{ height: 46 }} onClick={() => setShowKey((v) => !v)}>{showKey ? L('Masquer', 'Hide') : L('Voir', 'Show')}</button>
@@ -159,8 +166,9 @@ export default function Settings() {
 
       <section className="card col small soft">
         <h2 className="h3" style={{ color: 'var(--text)' }}>{L('À propos', 'About')}</h2>
-        <p>Forge · v1.1 · {libraryCount()} {L('exercices', 'exercises')}</p>
-        <p>{L('Gratuit, sans compte, sans publicité. Tes données ne quittent jamais ton téléphone (sauf les appels au coach IA, envoyés à Anthropic avec ta clé).', 'Free, no account, no ads. Your data never leaves your phone (except AI coach requests, sent to Anthropic with your key).')}</p>
+        <p>Forge · v1.2 · {libraryCount()} {L('exercices', 'exercises')}</p>
+        <p>{L('Gratuit, sans compte, sans publicité. Tes données ne quittent jamais ton téléphone (sauf les appels au coach IA, envoyés à Anthropic avec ta clé, et les recherches de produits envoyées à Open Food Facts).', 'Free, no account, no ads. Your data never leaves your phone (except AI coach requests, sent to Anthropic with your key, and product lookups sent to Open Food Facts).')}</p>
+        <p className="xs muted">{L('Produits du commerce : Open Food Facts (ODbL). Aliments de base : valeurs moyennes indicatives.', 'Packaged products: Open Food Facts (ODbL). Basic foods: indicative average values.')}</p>
         <p className="xs muted">{L('Photos et consignes d\'exercices : free-exercise-db (domaine public). Les conseils de l\'appli ne remplacent pas l\'avis d\'un médecin ou d\'un coach.', 'Exercise photos and instructions: free-exercise-db (public domain). The app\'s advice doesn\'t replace a doctor\'s or coach\'s opinion.')}</p>
       </section>
 
