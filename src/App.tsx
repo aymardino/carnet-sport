@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useStore } from './lib/store';
 import { useL } from './lib/i18n';
 import { Icon, ToastHost } from './components/ui';
@@ -39,9 +39,9 @@ function Nav() {
       <div>
         <NavLink to="/" end><Icon name="home" size={22} />{L('Accueil', 'Home')}</NavLink>
         <NavLink to="/seances" className={() => (inWorkouts ? 'active' : '')}><Icon name="grid" size={22} />{L('Séances', 'Workouts')}</NavLink>
-        <NavLink to={active ? '/entrainement' : '/?go=1'} className="fab" aria-label={active ? L('Reprendre la séance', 'Resume workout') : L('Ajouter : séance, repas, pesée', 'Add: workout, meal, weigh-in')}>
+        <Link to={active ? '/entrainement' : '/?go=1'} className="fab" aria-label={active ? L('Reprendre la séance', 'Resume workout') : L('Ajouter : séance, repas, pesée', 'Add: workout, meal, weigh-in')}>
           <Icon name={active ? 'timer' : 'plus'} size={26} stroke={2.6} />
-        </NavLink>
+        </Link>
         <NavLink to="/nutrition"><Icon name="apple" size={22} />{L('Nutrition', 'Nutrition')}</NavLink>
         <NavLink to="/progres"><Icon name="chart" size={22} />{L('Progrès', 'Progress')}</NavLink>
       </div>
