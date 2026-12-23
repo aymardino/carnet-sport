@@ -20,6 +20,7 @@ Forge — suivi de séances de sport, gratuit, sans compte : **tes données rest
   - **Glucides selon les séances** : plus de glucides les jours d'entraînement, moins les jours de repos, même total sur la semaine. Pendant une « pause régime » du programme, les calories passent au maintien.
   - **Objectif auto selon la pesée** : chaque lundi, le coach compare ta moyenne de poids des deux semaines précédentes à ton rythme visé et propose ±120 kcal.
   - **Photo du repas (IA)** et **plan de repas IA** avec liste de courses, selon tes préférences (halal, végétarien, cuisine africaine, budget…), avec ta clé API.
+- **4 apparences** (Réglages → Apparence) : Sport (noir et orange, par défaut), Classique, Clair, Carnet.
 - **Hors ligne** et installable sur l'écran d'accueil (PWA). Français / anglais.
 
 ## Tes données

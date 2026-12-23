@@ -223,7 +223,7 @@ html[data-look="sport"] {
   --bg: #0a0a0b; --bg2: #111113; --card: #151517; --card2: #1f1f22; --line: #29292d; --line2: #3b3b40;
   --text: #f4f4f1; --muted: #8f8f96; --soft: #c8c8cc; --dim: #6c6c73;
   --accent: #ff5b2e; --on-accent: #ffffff; --cyan: #4fb3ff; --orange: #ffb020; --red: #ff5a5a;
-  --radius: 12px; --ring: none; --nav-bg: #0a0a0b; --seg-on: #2c2c30;
+  --radius: 12px; --ring: none; --nav-bg: #0a0a0b; --seg-on: #2c2c30; --logo-bg: #161618;
   --font: system-ui, -apple-system, Roboto, 'Segoe UI', sans-serif;
   --display: 'Barlow Condensed', system-ui, sans-serif;
 }
@@ -280,3 +280,4 @@ html[data-look] .chip.on { background: var(--text); color: var(--bg); border-col
 html[data-look] .hero .accent { color: var(--accent-on-photo, var(--accent)); }
 html[data-look="clair"] { --accent-on-photo: #9db8ff; }
 html[data-look="carnet"] { --accent-on-photo: #ff9a85; }
+html[data-look] .hero .tiny.accent { display: inline-block; align-self: flex-start; background: var(--accent); color: var(--on-accent); padding: 4px 7px; border-radius: 4px; }

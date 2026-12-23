@@ -92,13 +92,13 @@ export default function App() {
   const look = useStore((s) => s.settings.look);
   useEffect(() => {
     const q = new URLSearchParams(location.search).get('look');
-    const l = q ?? look;
+    const l = q ?? look ?? 'sport';
     const el = document.documentElement;
     if (l && l !== 'classique') { el.dataset.look = l; el.style.removeProperty('--accent'); }
     else { delete el.dataset.look; el.style.setProperty('--accent', accent); }
     // barre d'état du téléphone de la couleur du fond
     const bg = getComputedStyle(el).getPropertyValue('--bg').trim();
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#0E0F12');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#0A0A0B');
   }, [accent, look]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { preloadDrive(); }, []);

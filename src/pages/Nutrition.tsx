@@ -82,7 +82,7 @@ export default function Nutrition() {
 
       {review && nutri && (review.status === 'down' || review.status === 'up' || review.status === 'ok') && (
         <section className="card col" aria-label={L('Coach nutrition', 'Nutrition coach')}>
-          <div className="row"><Icon name="sparkle" size={18} className="accent" /><p className="tiny muted">{L('Coach nutrition · bilan de la semaine', 'Nutrition coach · weekly check-in')}</p></div>
+          <div className="row"><Icon name="chart" size={18} className="accent" /><p className="tiny muted">{L('Coach nutrition · bilan de la semaine', 'Nutrition coach · weekly check-in')}</p></div>
           <p className="small">
             {L(`Ta moyenne a bougé de ${fmtNum(review.actual ?? 0, lang, 2)} % la semaine dernière (objectif ${fmtNum(review.target, lang, 2)} %/sem). `,
               `Your average moved ${fmtNum(review.actual ?? 0, 'en', 2)}% last week (target ${fmtNum(review.target, 'en', 2)}%/wk). `)}

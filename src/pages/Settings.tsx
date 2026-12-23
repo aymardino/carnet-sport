@@ -47,7 +47,7 @@ export default function Settings() {
             ['sport', L('Sport', 'Sport'), L('noir et orange', 'black and orange'), '#0a0a0b', '#ff5b2e'],
             ['clair', L('Clair', 'Light'), L('blanc et bleu', 'white and blue'), '#f3f3f1', '#2350e0'],
             ['carnet', L('Carnet', 'Notebook'), L('papier et rouge', 'paper and red'), '#f1ede4', '#c43d27']] as const).map(([id, name, sub, bg, ac]) => {
-            const on = (st.look ?? 'classique') === id;
+            const on = (st.look ?? 'sport') === id;
             return (
               <button key={id} className="card row" aria-pressed={on} onClick={() => set({ look: id })}
                 style={{ border: 0, textAlign: 'left', padding: 10, gap: 10, boxShadow: on ? 'inset 0 0 0 2px var(--accent)' : undefined }}>
@@ -59,7 +59,7 @@ export default function Settings() {
             );
           })}
         </div>
-        {(st.look ?? 'classique') === 'classique' && <>
+        {st.look === 'classique' && <>
         <h2 className="h3" style={{ marginTop: 6 }}>{L('Couleur', 'Colour')}</h2>
         <div className="row">
           {ACCENTS.map((c) => (

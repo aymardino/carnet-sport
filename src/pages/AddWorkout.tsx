@@ -16,7 +16,7 @@ const OBJECTIVES: Obj[] = [
   { id: 'force', fr: 'Gagner en force', en: 'Get stronger', icon: 'trophy', group: 'but' },
   { id: 'forme', fr: 'Être en forme', en: 'Get fit', icon: 'pulse', group: 'but' },
   { id: 'endurance', fr: 'Courir, endurance', en: 'Running, endurance', icon: 'timer', group: 'but' },
-  { id: 'mobilite', fr: 'Mobilité, souplesse', en: 'Mobility', icon: 'sparkle', group: 'but' },
+  { id: 'mobilite', fr: 'Mobilité, souplesse', en: 'Mobility', icon: 'pulse', group: 'but' },
   { id: 'z_pecs', fr: 'Pectoraux', en: 'Chest', icon: 'dumbbell', group: 'zone' },
   { id: 'z_dos', fr: 'Dos', en: 'Back', icon: 'dumbbell', group: 'zone' },
   { id: 'z_epaules', fr: 'Épaules', en: 'Shoulders', icon: 'dumbbell', group: 'zone' },
