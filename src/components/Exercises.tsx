@@ -199,10 +199,10 @@ export function CustomExerciseForm({ onClose, onSaved, initial }: { onClose: () 
 }
 
 /** Feuille « Alternatives » : exercices équivalents quand le matériel est pris. */
-export function AlternativesSheet({ ex, onClose, onPick, onMore }: { ex: Exercise; onClose: () => void; onPick: (id: string) => void; onMore?: () => void }) {
+export function AlternativesSheet({ ex, onClose, onPick, onMore, planned }: { ex: Exercise; onClose: () => void; onPick: (id: string) => void; onMore?: () => void; planned?: { ex: Exercise; label?: string; last?: string } }) {
   const { L, lang, tx } = useL();
   const all = useAllExercises();
-  const list = useMemo(() => alternatives(ex, all, 8), [ex, all]);
+  const list = useMemo(() => alternatives(ex, all, 8).filter((e) => e.id !== planned?.ex.id), [ex, all, planned?.ex.id]);
   return (
     <Sheet onClose={onClose}>
       <div className="row between top">
@@ -212,6 +212,16 @@ export function AlternativesSheet({ ex, onClose, onPick, onMore }: { ex: Exercis
         </div>
         <button className="icon-btn sm" aria-label={L('Fermer', 'Close')} onClick={onClose}><Icon name="close" size={16} /></button>
       </div>
+      {planned && (
+        <>
+          <p className="tiny muted">{L('Exercice prévu', 'Planned exercise')}</p>
+          <div className="list" style={{ boxShadow: 'inset 0 0 0 2px var(--accent)' }}>
+            <ExerciseRow ex={planned.ex} onClick={() => onPick(planned.ex.id)}
+              right={<span className="tag accent">{L('Revenir', 'Go back')}</span>} />
+          </div>
+          {planned.last && <p className="xs muted" style={{ marginTop: -6 }}>{L('Dernière fois', 'Last time')} : {planned.last}{planned.label ? ` · ${planned.label}` : ''}</p>}
+        </>
+      )}
       <p className="xs muted">{L('À la place de', 'Instead of')} : <b className="soft">{exName(ex, lang)}</b> ({tx(EQUIPMENT[ex.eq] ?? ex.eq)})</p>
       <div className="list">
         {list.map((e) => (

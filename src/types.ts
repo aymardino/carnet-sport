@@ -146,7 +146,12 @@ export interface EntryLog {
   /** note de l'utilisateur */
   note?: string;
   ss?: boolean;
+  /** exercice prévu à l'origine, quand on l'a remplacé (machine prise…) : pour y revenir d'un appui */
+  swappedFrom?: PlannedEntry;
 }
+
+/** Ce qu'il faut pour remettre un exercice prévu tel qu'il était (sans ses séries) */
+export type PlannedEntry = Omit<EntryLog, 'sets' | 'swappedFrom' | 'note'>;
 
 export interface Session {
   id: string;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { EntryLog, Session, SetLog } from '../types';
+import type { EntryLog, PlannedEntry, Session, SetLog } from '../types';
 import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { exName, getEx, youtubeUrl } from '../lib/exercises';
@@ -78,6 +78,33 @@ export default function Workout() {
 
   const patchEntry = (i: number, fn: (e: EntryLog) => EntryLog) =>
     update((s) => ({ ...s, entries: s.entries.map((e, k) => (k === i ? fn(e) : e)) }));
+
+  /** Remplace l'exercice en cours (machine prise…). Les séries faites restent sur l'exercice d'origine ;
+   *  l'exercice prévu est mémorisé pour y revenir d'un appui, avec ses consignes et ses séries d'avant. */
+  const swapTo = (id: string) => {
+    if (!active) return;
+    const old = active.entries[cur];
+    if (!old || id === old.ex) return;
+    const planned: PlannedEntry = old.swappedFrom ?? (({ sets: _s, swappedFrom: _w, note: _n, ...rest }) => { void _s; void _w; void _n; return rest; })(old);
+    const doneSets = old.sets.filter((st) => st.done);
+    const left = Math.max(1, old.sets.length - doneSets.length);
+    const pending = () => Array.from({ length: left }, () => ({ done: false }));
+    const back = planned.ex === id;
+    const repl: EntryLog = back
+      ? { ...planned, sets: pending() }
+      : { ...freeEntry(id, sessions, lang), target: old.target, sets: pending(), ss: old.ss, swappedFrom: planned };
+    const prev = active.entries[cur - 1];
+    if (back && !doneSets.length && prev && prev.ex === id && !prev.sets.some((st) => !st.done)) {
+      // retour sur l'exercice prévu : on recolle la suite à ses séries déjà faites
+      update((s) => ({ ...s, entries: [...s.entries.slice(0, cur - 1), { ...prev, ...planned, sets: [...prev.sets, ...pending()], ss: old.ss }, ...s.entries.slice(cur + 1)], cur: cur - 1 }));
+    } else if (doneSets.length) {
+      update((s) => ({ ...s, entries: [...s.entries.slice(0, cur), { ...old, sets: doneSets, ss: false }, repl, ...s.entries.slice(cur + 1)], cur: cur + 1 }));
+    } else {
+      patchEntry(cur, () => repl);
+    }
+    toast(back ? L(`Retour à : ${planned.label ?? exName(getEx(id), lang)}`, `Back to: ${planned.label ?? exName(getEx(id), 'en')}`)
+      : L(`Remplacé par : ${exName(getEx(id), lang)}`, `Swapped for: ${exName(getEx(id), 'en')}`));
+  };
   const patchSet = (i: number, j: number, p: Partial<SetLog>) =>
     patchEntry(i, (e) => ({ ...e, sets: e.sets.map((st, k) => (k === j ? { ...st, ...p } : st)) }));
 
@@ -236,8 +263,14 @@ export default function Workout() {
               </div>
               <button className="icon-btn" aria-label={L('Options de l\'exercice', 'Exercise options')} onClick={() => setMenu(true)}><Icon name="list" size={18} /></button>
             </div>
+            {entry.swappedFrom && (
+              <div className="row small" style={{ marginTop: -6, gap: 8, flexWrap: 'wrap' }}>
+                <span className="muted">{L('Remplace', 'Replaces')} : <b className="soft">{entry.swappedFrom.label ?? exName(getEx(entry.swappedFrom.ex), lang)}</b></span>
+                <button className="btn sm" onClick={() => swapTo(entry.swappedFrom!.ex)}><Icon name="back" size={14} />{L('Revenir', 'Go back')}</button>
+              </div>
+            )}
             {!cardio && (
-              <button className="chip" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => setAlts(true)}>
+              <button className="chip" style={{ alignSelf: 'flex-start', marginTop: entry.swappedFrom ? 0 : -6 }} onClick={() => setAlts(true)}>
                 {L('Machine prise ? Alternatives', 'Machine taken? Alternatives')}
               </button>
             )}
@@ -368,28 +401,14 @@ export default function Workout() {
 
       {alts && entry && (
         <AlternativesSheet ex={getEx(entry.ex)} onClose={() => setAlts(false)} onMore={() => { setAlts(false); setPicker('replace'); }}
-          onPick={(id) => {
-            const fresh = freeEntry(id, sessions, lang);
-            const old = active.entries[cur];
-            const doneSets = old.sets.filter((st) => st.done);
-            const left = Math.max(1, old.sets.length - doneSets.length);
-            const repl = { ...fresh, target: old.target, sets: Array.from({ length: left }, () => ({ done: false })), ss: old.ss };
-            if (doneSets.length) {
-              // séries déjà faites : on les garde sur l'exercice d'origine, la suite passe sur l'alternative
-              update((s) => ({ ...s, entries: [...s.entries.slice(0, cur), { ...old, sets: doneSets, ss: false }, repl, ...s.entries.slice(cur + 1)], cur: cur + 1 }));
-            } else {
-              patchEntry(cur, () => repl);
-            }
-            setAlts(false);
-            toast(L(`Remplacé par : ${exName(getEx(id), lang)}`, `Swapped for: ${exName(getEx(id), lang)}`));
-          }} />
+          planned={entry.swappedFrom ? { ex: getEx(entry.swappedFrom.ex), label: entry.swappedFrom.label, last: entry.swappedFrom.hint?.prev?.join(' · ') } : undefined}
+          onPick={(id) => { swapTo(id); setAlts(false); }} />
       )}
 
       {picker && (
         <ExercisePicker single={picker === 'replace'} onClose={() => setPicker(null)} onPick={(ids) => {
           if (picker === 'replace' && entry) {
-            const fresh = freeEntry(ids[0], sessions, lang);
-            patchEntry(cur, (e) => ({ ...fresh, target: e.target, sets: e.sets.map(() => ({ done: false })), ss: e.ss, suggestion: undefined }));
+            swapTo(ids[0]);
           } else {
             update((s) => ({ ...s, entries: [...s.entries, ...ids.map((id) => freeEntry(id, sessions, lang))], cur: s.entries.length }));
           }
