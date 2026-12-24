@@ -4,7 +4,7 @@ import { uid, useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { tx } from '../lib/i18n';
 import { MEALS, foodName, fmtKcal, mealLabel, scale } from '../lib/nutrition';
-import { Icon, NumInput, Sheet, toast } from './ui';
+import { Icon, NumInput, Sheet, toast, useDialog } from './ui';
 
 /** Anneau des calories : mangées · restantes · objectif */
 export function KcalRing({ eaten, target, size = 168 }: { eaten: number; target: number; size?: number }) {
@@ -76,7 +76,7 @@ export function QuantitySheet({ food, meal: meal0, date, edit, onClose, onDone }
   return (
     <Sheet onClose={onClose}>
       <div className="row top">
-        {food.img && <img src={food.img} alt="" style={{ width: 56, height: 56, objectFit: 'contain', borderRadius: 12, background: '#fff' }} />}
+        {food.img && <img src={food.img} alt="" style={{ width: 56, height: 56, objectFit: 'contain', borderRadius: 'var(--r-thumb)', background: '#fff' }} />}
         <div className="grow">
           <h2 className="h2 clamp2">{foodName(food, lang)}</h2>
           <p className="xs muted">{food.brand ? `${food.brand} · ` : ''}{fmtKcal(food.per100.kcal, lang)} kcal / 100 g{food.source === 'base' && !food.barcode ? L(' · valeur moyenne', ' · average value') : ''}</p>
@@ -87,13 +87,13 @@ export function QuantitySheet({ food, meal: meal0, date, edit, onClose, onDone }
         </button>}
       </div>
       <div className="row">
-        <NumInput className="input display" style={{ fontSize: 26, height: 60, textAlign: 'center', flex: 1 }} inputMode="decimal" value={g} onValue={setG} aria-label={L('Quantité en grammes', 'Amount in grams')} autoFocus />
+        <NumInput className="input big" style={{ flex: 1 }} inputMode="decimal" value={g} onValue={setG} aria-label={L('Quantité en grammes', 'Amount in grams')} autoFocus />
         <span className="h2 muted">g</span>
       </div>
       <div className="chips wrap">{presets.map((p) => <button key={p.label} className={`chip ${g === p.g ? 'on' : ''}`} onClick={() => setG(p.g)}>{p.label}</button>)}</div>
-      <div className="card grid3" style={{ gap: 8, textAlign: 'center', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+      <div className="stats">
         {[['kcal', fmtKcal(m.kcal, lang)], [L('Prot.', 'Prot.'), `${fmtNum(m.p, lang)} g`], [L('Gluc.', 'Carbs'), `${fmtNum(m.c, lang)} g`], [L('Lip.', 'Fat'), `${fmtNum(m.f, lang)} g`]].map(([l, v]) => (
-          <div key={l}><div className="h3 num">{v}</div><div className="xs muted">{l}</div></div>
+          <div key={l} className="stat"><div className="h3 num">{v}</div><div className="l">{l}</div></div>
         ))}
       </div>
       <div className="chips wrap">{MEALS.map((k) => <button key={k} className={`chip ${meal === k ? 'on' : ''}`} onClick={() => setMeal(k)}>{mealLabel(k, lang)}</button>)}</div>
@@ -109,6 +109,7 @@ declare global { interface Window { BarcodeDetector?: new (o?: { formats: string
 /** Scanner de code-barres (caméra), avec saisie manuelle en secours. */
 export function BarcodeScanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
   const { L } = useL();
+  const dialog = useDialog<HTMLDivElement>(onClose);
   const video = useRef<HTMLVideoElement>(null);
   const [manual, setManual] = useState('');
   const [err, setErr] = useState('');
@@ -140,7 +141,7 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (code: string) => 
     return () => { stop = true; stream?.getTracks().forEach((t) => t.stop()); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="fullscreen">
+    <div className="fullscreen" {...dialog}>
       <div className="inner">
         <div className="topbar">
           <button className="icon-btn" aria-label={L('Fermer', 'Close')} onClick={onClose}><Icon name="close" /></button>
@@ -155,10 +156,10 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (code: string) => 
           </div>
         )}
         {err && <div className="banner info small">{err}</div>}
-        <label className="field"><span>{L('OU TAPE LE CODE', 'OR TYPE THE CODE')}</span>
+        <label className="field"><span>{L('Ou tape le code', 'Or type the code')}</span>
           <div className="row">
             <input className="input" inputMode="numeric" value={manual} onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} placeholder="3017620422003" />
-            <button className="btn primary" style={{ height: 46 }} disabled={manual.length < 8} onClick={() => onCode(manual)}>OK</button>
+            <button className="btn primary"  disabled={manual.length < 8} onClick={() => onCode(manual)}>OK</button>
           </div></label>
         <p className="xs muted">{L('Données produits : Open Food Facts (base libre et collaborative).', 'Product data: Open Food Facts (free, collaborative database).')}</p>
       </div>

@@ -4,7 +4,7 @@ import { exName, norm, useAllExercises } from '../lib/exercises';
 import { useL } from '../lib/i18n';
 import { EQUIPMENT, MUSCLE_GROUPS, MUSCLES } from '../lib/labels';
 import { uid, useStore } from '../lib/store';
-import { Icon, Sheet, toast } from './ui';
+import { Icon, Sheet, toast, useDialog } from './ui';
 import { Thumb } from './Media';
 import { alternatives } from '../lib/alternatives';
 
@@ -59,7 +59,7 @@ export function ExerciseRow({ ex, right, onClick, selected }: { ex: Exercise; ri
       <div className="grow">
         <p className="h3 clamp2">{exName(ex, lang)}</p>
         <p className="xs muted ellipsis" style={{ marginTop: 3 }}>
-          {ex.p.map((m) => tx(MUSCLES[m])).join(' · ')}{ex.eq ? ` — ${tx(EQUIPMENT[ex.eq] ?? ex.eq)}` : ''}
+          {ex.p.map((m) => tx(MUSCLES[m])).join(', ')}{ex.eq ? ` · ${tx(EQUIPMENT[ex.eq] ?? ex.eq).toLowerCase()}` : ''}
         </p>
       </div>
       {right}
@@ -75,12 +75,13 @@ export function ExercisePicker({ onClose, onPick, single }: { onClose: () => voi
   const [picked, setPicked] = useState<string[]>([]);
   const [limit, setLimit] = useState(60);
   const [creating, setCreating] = useState(false);
+  const dialog = useDialog<HTMLDivElement>(onClose);
   const toggle = (id: string) => {
     if (single) { onPick([id]); return; }
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   };
   return (
-    <div className="fullscreen">
+    <div className="fullscreen" {...dialog}>
       <div className="inner">
         <div className="topbar">
           <button className="icon-btn" aria-label={L('Fermer', 'Close')} onClick={onClose}><Icon name="close" /></button>
@@ -94,7 +95,7 @@ export function ExercisePicker({ onClose, onPick, single }: { onClose: () => voi
             const on = picked.includes(ex.id);
             return (
               <ExerciseRow key={ex.id} ex={ex} selected={on} onClick={() => toggle(ex.id)}
-                right={!single && <span className={`check ${on ? 'on' : ''}`} style={{ width: 32, height: 32, borderRadius: 16 }}><Icon name="check" size={16} stroke={3} /></span>} />
+                right={!single && <span className={`check ${on ? 'on' : ''}`} ><Icon name="check" size={16} stroke={3} /></span>} />
             );
           })}
           {f.filtered.length > limit && <button className="btn ghost" onClick={() => setLimit((l) => l + 80)}>{L('Voir plus', 'Show more')}</button>}
@@ -159,40 +160,40 @@ export function CustomExerciseForm({ onClose, onSaved, initial }: { onClose: () 
     <Sheet onClose={onClose}>
       <div className="row between"><h2 className="h2">{initial ? L('Modifier l\'exercice', 'Edit exercise') : L('Nouvel exercice', 'New exercise')}</h2>
         <button className="icon-btn sm" aria-label={L('Fermer', 'Close')} onClick={onClose}><Icon name="close" size={16} /></button></div>
-      <label className="field"><span>{L('NOM', 'NAME')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Développé à la machine Hammer', 'E.g. Hammer Strength press')} /></label>
+      <label className="field"><span>{L('Nom', 'Name')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Développé à la machine Hammer', 'E.g. Hammer Strength press')} /></label>
       <div className="grid2">
-        <label className="field"><span>{L('MUSCLE PRINCIPAL', 'MAIN MUSCLE')}</span>
+        <label className="field"><span>{L('Muscle principal', 'Main muscle')}</span>
           <select className="input" value={main} onChange={(e) => setMain(e.target.value as MuscleCode)}>
             {Object.entries(MUSCLES).map(([k, v]) => <option key={k} value={k}>{tx(v)}</option>)}
           </select></label>
-        <label className="field"><span>{L('MATÉRIEL', 'EQUIPMENT')}</span>
+        <label className="field"><span>{L('Matériel', 'Equipment')}</span>
           <select className="input" value={eq} onChange={(e) => setEq(e.target.value)}>
             {Object.entries(EQUIPMENT).map(([k, v]) => <option key={k} value={k}>{tx(v)}</option>)}
           </select></label>
       </div>
-      <div className="field"><span>{L('MUSCLES SECONDAIRES', 'SECONDARY MUSCLES')}</span>
+      <div className="field"><span>{L('Muscles secondaires', 'Secondary muscles')}</span>
         <div className="chips wrap">
           {(Object.keys(MUSCLES) as MuscleCode[]).filter((m) => m !== main).map((m) => (
             <button key={m} className={`chip ${second.includes(m) ? 'on' : ''}`} aria-pressed={second.includes(m)}
               onClick={() => setSecond((s) => (s.includes(m) ? s.filter((x) => x !== m) : [...s, m]))}>{tx(MUSCLES[m])}</button>
           ))}
         </div></div>
-      <div className="field"><span>{L('ON NOTE', 'TRACK')}</span>
+      <div className="field"><span>{L('On note', 'Track')}</span>
         <div className="seg">
           {([['charge', L('Poids × reps', 'Weight × reps')], ['pdc', L('Reps', 'Reps')], ['duree', L('Durée', 'Time')], ['cardio', 'Cardio']] as [Mode, string][]).map(([k, l]) => (
             <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>
           ))}
         </div></div>
-      <label className="field"><span>{L('LIEN VIDÉO (YOUTUBE, INSTAGRAM…)', 'VIDEO LINK (YOUTUBE, INSTAGRAM…)')}</span><input className="input" type="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://" /></label>
-      <div className="field"><span>{L('PHOTO', 'PHOTO')}</span>
+      <label className="field"><span>{L('Lien vidéo (youtube, instagram…)', 'Video link (youtube, instagram…)')}</span><input className="input" type="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://" /></label>
+      <div className="field"><span>{L('Photo', 'Photo')}</span>
         <div className="row">
-          {photo && <img src={photo} alt="" style={{ width: 64, height: 64, borderRadius: 12, objectFit: 'cover' }} />}
+          {photo && <img src={photo} alt="" style={{ width: 64, height: 64, borderRadius: 'var(--r-thumb)', objectFit: 'cover' }} />}
           <label className="btn ghost" style={{ flex: 1 }}>
             <Icon name="upload" size={18} />{photo ? L('Changer la photo', 'Change photo') : L('Ajouter une photo', 'Add a photo')}
             <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setPhoto(await compressImage(f)); }} />
           </label>
         </div></div>
-      <label className="field"><span>{L('CONSIGNES (UNE PAR LIGNE)', 'CUES (ONE PER LINE)')}</span><textarea className="input" value={ins} onChange={(e) => setIns(e.target.value)} /></label>
+      <label className="field"><span>{L('Consignes (une par ligne)', 'Cues (one per line)')}</span><textarea className="input" value={ins} onChange={(e) => setIns(e.target.value)} /></label>
       <button className="btn primary lg block" onClick={submit}>{L('Enregistrer', 'Save')}</button>
     </Sheet>
   );
@@ -214,8 +215,8 @@ export function AlternativesSheet({ ex, onClose, onPick, onMore, planned }: { ex
       </div>
       {planned && (
         <>
-          <p className="tiny muted">{L('Exercice prévu', 'Planned exercise')}</p>
-          <div className="list" style={{ boxShadow: 'inset 0 0 0 2px var(--accent)' }}>
+          <p className="h3">{L('Exercice prévu', 'Planned exercise')}</p>
+          <div className="list">
             <ExerciseRow ex={planned.ex} onClick={() => onPick(planned.ex.id)}
               right={<span className="tag accent">{L('Revenir', 'Go back')}</span>} />
           </div>
@@ -225,7 +226,7 @@ export function AlternativesSheet({ ex, onClose, onPick, onMore, planned }: { ex
       <p className="xs muted">{L('À la place de', 'Instead of')} : <b className="soft">{exName(ex, lang)}</b> ({tx(EQUIPMENT[ex.eq] ?? ex.eq)})</p>
       <div className="list">
         {list.map((e) => (
-          <ExerciseRow key={e.id} ex={e} onClick={() => onPick(e.id)} right={<span className="tag">{tx(EQUIPMENT[e.eq] ?? e.eq)}</span>} />
+          <ExerciseRow key={e.id} ex={e} onClick={() => onPick(e.id)} />
         ))}
         {!list.length && <div className="empty small">{L('Pas d\'alternative évidente.', 'No obvious alternative.')}</div>}
       </div>

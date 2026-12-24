@@ -4,7 +4,7 @@ import type { Food, FoodLog, MealKey } from '../types';
 import { uid, useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { addDays, fmtLong, isoDate, parseIso, today } from '../lib/dates';
-import { MEALS, MEAL_ICON, MEAL_SPLIT, REVIEW_STEP, waterGoal, fmtKcal, mealLabel, refWeight, sum, targetsFor, weeklyReview } from '../lib/nutrition';
+import { MEALS, MEAL_SPLIT, REVIEW_STEP, waterGoal, fmtKcal, mealLabel, refWeight, sum, targetsFor, weeklyReview } from '../lib/nutrition';
 import { Icon, Sheet, toast } from '../components/ui';
 import { KcalRing, MacroBars, QuantitySheet } from '../components/Nutri';
 import { BASE_FOODS } from '../data/foods';
@@ -17,10 +17,10 @@ export const logToFood = (l: FoodLog): Food => ({
 
 export function DayBadge({ kind }: { kind: string }) {
   const { L } = useL();
-  if (kind === 'train') return <span className="tag accent"><Icon name="dumbbell" size={12} />{L('Jour d\'entraînement · + glucides', 'Training day · + carbs')}</span>;
-  if (kind === 'rest') return <span className="tag">{L('Jour de repos · − glucides', 'Rest day · − carbs')}</span>;
-  if (kind === 'pause') return <span className="tag orange">{L('Pause régime · calories de maintien', 'Diet break · maintenance calories')}</span>;
-  return null;
+  const text = kind === 'train' ? L('Jour d\'entraînement : plus de glucides', 'Training day: more carbs')
+    : kind === 'rest' ? L('Jour de repos : moins de glucides', 'Rest day: fewer carbs')
+      : kind === 'pause' ? L('Pause régime : calories de maintien', 'Diet break: maintenance calories') : null;
+  return text ? <span className="small soft">{text}</span> : null;
 }
 
 export default function Nutrition() {
@@ -54,21 +54,20 @@ export default function Nutrition() {
         <h1 className="h1">{L('Nutrition', 'Nutrition')}</h1>
         <Link to="/nutrition/objectifs" className="icon-btn" aria-label={L('Objectifs', 'Goals')}><Icon name="gear" /></Link>
       </div>
-      <div className="row between card tight">
+      <div className="row between">
         <button className="icon-btn sm" style={{ background: 'none' }} aria-label={L('Jour précédent', 'Previous day')} onClick={() => go(-1)}><Icon name="back" /></button>
-        <button className="small" style={{ background: 'none', border: 0, fontWeight: 700 }} onClick={() => setParams({}, { replace: true })}>{isToday ? L('Aujourd\'hui', 'Today') : fmtLong(d, lang)}</button>
+        <button className="small tap" style={{ background: 'none', border: 0, fontWeight: 700, padding: '0 16px' }} onClick={() => setParams({}, { replace: true })}>{isToday ? L('Aujourd\'hui', 'Today') : fmtLong(d, lang)}</button>
         <button className="icon-btn sm" style={{ background: 'none' }} aria-label={L('Jour suivant', 'Next day')} onClick={() => go(1)}><Icon name="next" /></button>
       </div>
 
       {!nutri && (
         <Link to="/nutrition/objectifs" className="banner accent">
-          <Icon name="bolt" size={22} />
-          <div className="grow"><p className="h3">{L('Calcule tes objectifs', 'Set your targets')}</p><p className="small">{L('Calories et macros adaptées à ton corps et à ta sèche, en 1 minute.', 'Calories and macros tailored to you, in 1 minute.')}</p></div>
+                    <div className="grow"><p className="h3">{L('Calcule tes objectifs', 'Set your targets')}</p><p className="small">{L('Calories et macros, selon ton corps et ton objectif.', 'Calories and macros, from your body and goal.')}</p></div>
           <Icon name="next" />
         </Link>
       )}
 
-      <section className="card col" style={{ gap: 14 }}>
+      <section className="col" style={{ gap: 14 }}>
         <div className="row between" style={{ alignItems: 'center' }}>
           <div className="col tight" style={{ alignItems: 'center', width: 70 }}><span className="h2 num">{fmtKcal(eaten.kcal, lang)}</span><span className="xs muted">{L('mangées', 'eaten')}</span></div>
           {t ? <KcalRing eaten={eaten.kcal} target={t.kcal} /> : <div className="col tight" style={{ alignItems: 'center' }}><span className="display" style={{ fontSize: 34 }}>{fmtKcal(eaten.kcal, lang)}</span><span className="small muted">kcal</span></div>}
@@ -82,11 +81,11 @@ export default function Nutrition() {
 
       {review && nutri && (review.status === 'down' || review.status === 'up' || review.status === 'ok') && (
         <section className="card col" aria-label={L('Coach nutrition', 'Nutrition coach')}>
-          <div className="row"><Icon name="chart" size={18} className="accent" /><p className="tiny muted">{L('Coach nutrition · bilan de la semaine', 'Nutrition coach · weekly check-in')}</p></div>
-          <p className="small">
+          <h2 className="h2">{L('Bilan de la semaine', 'Weekly check-in')}</h2>
+          <p className="soft">
             {L(`Ta moyenne a bougé de ${fmtNum(review.actual ?? 0, lang, 2)} % la semaine dernière (objectif ${fmtNum(review.target, lang, 2)} %/sem). `,
               `Your average moved ${fmtNum(review.actual ?? 0, 'en', 2)}% last week (target ${fmtNum(review.target, 'en', 2)}%/wk). `)}
-            {review.status === 'ok' ? L('Rythme parfait : on garde tes calories.', 'Perfect pace: keep your calories.')
+            {review.status === 'ok' ? L('C\'est le bon rythme : garde tes calories.', 'Right on pace: keep your calories.')
               : review.status === 'down' ? L(`Je te propose −${REVIEW_STEP} kcal par jour.`, `I suggest −${REVIEW_STEP} kcal per day.`)
                 : L(`Ça descend vite : je te propose +${REVIEW_STEP} kcal par jour pour protéger tes muscles.`, `That's fast: I suggest +${REVIEW_STEP} kcal per day to protect your muscle.`)}
           </p>
@@ -109,15 +108,15 @@ export default function Nutrition() {
           return (
             <div key={meal} className="card col" style={{ gap: 10 }}>
               <div className="row">
-                <span className="icon-btn" style={{ background: 'var(--card2)', color: 'var(--accent)' }}><Icon name={MEAL_ICON[meal]} size={20} /></span>
-                <button className="grow" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => setMealMenu(meal)}>
+                
+                <button className="grow" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', minHeight: 46 }} onClick={() => setMealMenu(meal)}>
                   <p className="h3">{mealLabel(meal, lang)}</p>
                   <p className="xs muted num">{fmtKcal(k, lang)}{goal ? ` / ${fmtKcal(goal, lang)}` : ''} kcal</p>
                 </button>
-                <Link to={`/nutrition/ajouter?repas=${meal}&d=${date}`} className="icon-btn" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }} aria-label={L(`Ajouter un aliment : ${mealLabel(meal, lang)}`, `Add food: ${mealLabel(meal, lang)}`)}><Icon name="plus" stroke={2.6} /></Link>
+                <Link to={`/nutrition/ajouter?repas=${meal}&d=${date}`} className="icon-btn" aria-label={L(`Ajouter un aliment : ${mealLabel(meal, lang)}`, `Add food: ${mealLabel(meal, lang)}`)}><Icon name="plus" stroke={2.6} /></Link>
               </div>
               {items.map((l) => (
-                <button key={l.id} className="row between small" style={{ background: 'none', border: 0, padding: '2px 0', textAlign: 'left' }} onClick={() => setEditing(l)}>
+                <button key={l.id} className="row between small" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => setEditing(l)}>
                   <span className="grow ellipsis">{l.name}{l.brand ? <span className="muted"> · {l.brand}</span> : null}<span className="muted"> · {Math.round(l.g)} g</span>{l.source === 'ia' && <span className="tag cyan" style={{ marginLeft: 6 }}>{L('IA', 'AI')}</span>}</span>
                   <span className="num muted" style={{ flex: 'none' }}>{fmtKcal(l.m.kcal, lang)}</span>
                 </button>
@@ -127,21 +126,21 @@ export default function Nutrition() {
         })}
       </section>
 
-      <section className="card col">
+      <section className="col">
         <div className="row between">
-          <div className="row"><Icon name="drop" size={20} className="accent" /><span className="h3">{L('Eau', 'Water')}</span></div>
+          <h2 className="h2">{L('Eau', 'Water')}</h2>
           <span className="small muted num">{fmtNum(water / 1000, lang, 2)} / {fmtNum(wGoal / 1000, lang, 1)} L</span>
         </div>
         <div className="progress"><div style={{ width: `${Math.min(100, (100 * water) / wGoal)}%`, background: 'var(--cyan)' }} /></div>
         <div className="row">
           <button className="btn sm" style={{ flex: 1 }} onClick={() => setWater(date, water - 250)} disabled={!water}>− 250 ml</button>
-          <button className="btn sm primary" style={{ flex: 1 }} onClick={() => setWater(date, water + 250)}>+ {L('1 verre (250 ml)', '1 glass (250 ml)')}</button>
+          <button className="btn sm" style={{ flex: 1 }} onClick={() => setWater(date, water + 250)}>+ 250 ml</button>
         </div>
       </section>
 
-      <div className="grid2">
-        <Link to="/nutrition/plan" className="card col tight"><Icon name="sparkle" className="accent" /><span className="small" style={{ fontWeight: 600 }}>{L('Plan de repas IA', 'AI meal plan')}</span><span className="xs muted">{L('Menus + liste de courses', 'Menus + shopping list')}</span></Link>
-        <Link to="/nutrition/objectifs" className="card col tight"><Icon name="bolt" className="accent" /><span className="small" style={{ fontWeight: 600 }}>{L('Mes objectifs', 'My targets')}</span><span className="xs muted">{t ? `${fmtKcal(t.kcal, lang)} kcal · P ${t.p} g` : L('À configurer', 'Not set')}</span></Link>
+      <div className="list">
+        <Link to="/nutrition/plan" className="line"><span className="grow"><span className="h3">{L('Plan de repas', 'Meal plan')}</span><br /><span className="small muted">{L('Menus et liste de courses, avec le coach IA', 'Menus and shopping list, with the AI coach')}</span></span><Icon name="next" size={18} /></Link>
+        <Link to="/nutrition/objectifs" className="line"><span className="grow"><span className="h3">{L('Mes objectifs', 'My targets')}</span><br /><span className="small muted">{t ? `${fmtKcal(t.kcal, lang)} kcal, ${t.p} g ${L('de protéines', 'protein')}` : L('À régler', 'Not set')}</span></span><Icon name="next" size={18} /></Link>
       </div>
 
       {editing && <QuantitySheet food={(editing.foodId && (useStore.getState().foods.find((f) => f.id === editing.foodId) ?? BASE_FOODS.find((f) => f.id === editing.foodId))) || logToFood(editing)} meal={editing.meal} date={date} edit={editing} onClose={() => setEditing(null)} />}

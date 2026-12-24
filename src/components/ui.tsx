@@ -1,4 +1,4 @@
-import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
 import { useNavigate } from 'react-router-dom';
 
@@ -19,7 +19,6 @@ const P: Record<string, ReactNode> = {
   trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>,
   gear: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
   video: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3z" /></>,
-  sparkle: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />,
   scale: <><rect x="3" y="4" width="18" height="17" rx="3" /><path d="M8.5 10a3.5 3.5 0 0 1 7 0M12 10l1.5-2" /></>,
   timer: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9.5 2h5" /></>,
   pulse: <path d="M3 12h4l3-7 4 14 3-7h4" />,
@@ -76,52 +75,71 @@ export function NumInput({ value, onValue, ...rest }: { value?: number; onValue:
 export function Logo({ size = 32, bg = true }: { size?: number; bg?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" style={{ flex: 'none' }}>
-      {bg && <rect width="64" height="64" rx="14" fill="var(--logo-bg, #1a1c21)" />}
+      {bg && <rect width="64" height="64" rx="14" fill="var(--logo-bg)" />}
       <path d="M8 24C14 23 18 23 22 23H55V31H47L43 39H49V48H21V39H27L23 31C16 31 12 28 8 24Z" fill="var(--accent)" />
-      <path d="M41 18l-2-6M47 17l2-7M52 19l6-4" fill="none" stroke="var(--logo-star, #F2F3F5)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M41 18l-2-6M47 17l2-7M52 19l6-4" fill="none" stroke="#f4f4f1" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
 
 export function TopBar({ title, back = true, right, onBack }: { title?: ReactNode; back?: boolean; right?: ReactNode; onBack?: () => void }) {
   const nav = useNavigate();
+  const lang = useStore((s) => s.settings.lang);
   return (
     <div className="topbar">
       {back ? (
-        <button className="icon-btn" aria-label="Retour" onClick={() => (onBack ? onBack() : window.history.length > 1 ? nav(-1) : nav('/'))}>
+        <button className="icon-btn" aria-label={lang === 'en' ? 'Back' : 'Retour'} onClick={() => (onBack ? onBack() : window.history.length > 1 ? nav(-1) : nav('/'))}>
           <Icon name="back" />
         </button>
-      ) : <span style={{ width: 44 }} />}
+      ) : <span style={{ width: 46 }} />}
       <div className="title ellipsis">{title}</div>
-      {right ?? <span style={{ width: 44 }} />}
+      {right ?? <span style={{ width: 46 }} />}
     </div>
   );
 }
 
-export function Ring({ pct, size = 52, label, color = 'var(--accent)' }: { pct: number; size?: number; label?: ReactNode; color?: string }) {
-  const r = size / 2 - 5;
-  const c = 2 * Math.PI * r;
-  return (
-    <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
-      <svg width={size} height={size} aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" strokeWidth={5} />
-        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round"
-          strokeDasharray={`${(c * Math.min(100, pct)) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />}
-      </svg>
-      <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{label}</span>
-    </div>
-  );
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]';
+
+/** Comportement commun des panneaux : Échap ferme, Tab reste dedans, le focus revient d'où il vient,
+ *  et le titre du panneau sert de nom pour les lecteurs d'écran. */
+export function useDialog<T extends HTMLElement>(onClose: () => void) {
+  const ref = useRef<T>(null);
+  const id = useId();
+  useEffect(() => {
+    const el = ref.current;
+    const from = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const title = el?.querySelector<HTMLElement>('h1, h2, .title');
+    if (el && title) { title.id ||= id; el.setAttribute('aria-labelledby', title.id); }
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = overflow;
+      if (from?.isConnected) from.focus({ preventScroll: true });
+    };
+  }, [id]);
+  const onKeyDown = (e: KeyboardEvent) => {
+    const el = ref.current;
+    if (!el) return;
+    if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
+    if (e.key !== 'Tab') return;
+    e.stopPropagation();
+    const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const cur = document.activeElement;
+    if (e.shiftKey && (cur === first || cur === el)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+  };
+  return { ref, role: 'dialog' as const, 'aria-modal': true, tabIndex: -1, onKeyDown };
 }
 
 export function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = prev; };
-  }, []);
+  const dialog = useDialog<HTMLDivElement>(onClose);
   return (
     <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>{children}</div>
+      <div className="sheet" {...dialog} onClick={(e) => e.stopPropagation()}>{children}</div>
     </div>
   );
 }
@@ -159,13 +177,13 @@ export function LineChart({ points, height = 120, color = 'var(--accent)', fmt =
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${px(p.x).toFixed(1)} ${py(p.y).toFixed(1)}`).join(' ');
   const last = points[points.length - 1];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${fmt(points[0].y)} → ${fmt(last.y)}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${fmt(points[0].y)}, ${fmt(last.y)}`}>
       {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={(H - 18) * f + 6} y2={(H - 18) * f + 6} stroke="var(--line)" strokeWidth="1" />)}
       <path d={d} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
       {points.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r={i === points.length - 1 ? 4.5 : 2.5} fill={color} />)}
-      <text x="4" y={H - 3} fontSize="10" fill="var(--muted)">{points[0].label}</text>
-      <text x={W - 4} y={H - 3} fontSize="10" fill="var(--muted)" textAnchor="end">{last.label}</text>
-      <text x={Math.min(W - 4, px(last.x))} y={Math.max(12, py(last.y) - 9)} fontSize="11" fontWeight="700" fill="var(--text)" textAnchor="end">{fmt(last.y)}</text>
+      <text x="4" y={H - 3} fontSize="12" fill="var(--muted)">{points[0].label}</text>
+      <text x={W - 4} y={H - 3} fontSize="12" fill="var(--muted)" textAnchor="end">{last.label}</text>
+      <text x={Math.min(W - 4, px(last.x))} y={Math.max(12, py(last.y) - 9)} fontSize="13" fontWeight="700" fill="var(--text)" textAnchor="end">{fmt(last.y)}</text>
     </svg>
   );
 }

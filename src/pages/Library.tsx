@@ -3,27 +3,21 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { Goal, Program, SessionType, Template } from '../types';
 import { useStore } from '../lib/store';
 import { useL } from '../lib/i18n';
-import { getEx, getTemplate, norm, usePrograms, useTemplates } from '../lib/exercises';
-import { GOALS, LEVELS, PLACES, TYPES } from '../lib/labels';
+import { getEx, getTemplate, norm, programCover, usePrograms, useTemplates } from '../lib/exercises';
+import { GOALS, LEVELS, PLACES, TYPES, WEEKDAYS } from '../lib/labels';
 import { Icon } from '../components/ui';
 import { dayPlan } from '../lib/training';
 import { Thumb } from '../components/Media';
 
 function ProgramCard({ p, active }: { p: Program; active: boolean }) {
   const { L, tx } = useL();
-  const first = getTemplate(p.days[0]?.templateId)?.items[0];
+  const cover = programCover(p);
   return (
-    <Link to={`/programme/${p.id}`} className={`card link ${active ? 'outline-accent' : ''}`} style={{ padding: 10 }}>
-      {first ? <Thumb ex={getEx(first.ex)} size={64} /> : <span className="thumb" style={{ width: 64, height: 64 }} />}
+    <Link to={`/programme/${p.id}`} className="card link" style={{ padding: 10 }}>
+      {cover ? <Thumb ex={cover} size={64} /> : <span className="thumb" style={{ width: 64, height: 64 }} />}
       <div className="grow">
-        <div className="row" style={{ gap: 6, marginBottom: 3 }}>
-          {active && <span className="tag accent">{L('ACTIF', 'ACTIVE')}</span>}
-          {p.ai && <span className="tag cyan">{L('IA', 'AI')}</span>}
-          {!p.builtin && !p.ai && <span className="tag">{L('PERSO', 'MINE')}</span>}
-          <span className="tag">{tx(GOALS[p.goal])}</span>
-        </div>
         <p className="h3 clamp2">{tx(p.name)}</p>
-        <p className="xs muted" style={{ marginTop: 2 }}>{p.perWeek} {L('séances / sem.', 'sessions / wk')} · {tx(LEVELS[p.level])} · {tx(PLACES[p.place])}</p>
+        <p className="small muted" style={{ marginTop: 2 }}>{active && <b className="accent">{L('En cours. ', 'Current. ')}</b>}{p.ai ? L('Coach IA. ', 'AI coach. ') : ''}{tx(GOALS[p.goal])}, {tx(LEVELS[p.level]).toLowerCase()}, {p.perWeek} {L('séances par semaine', 'sessions a week')}{p.place !== 'salle' ? `, ${tx(PLACES[p.place]).toLowerCase()}` : ''}</p>
       </div>
       <Icon name="next" size={18} className="muted" />
     </Link>
@@ -65,28 +59,25 @@ function Mine() {
   const empty = !active && !myProgs.length && !myTpls.length;
   return (
     <>
-      <Link to="/ajouter" className="card link" style={{ border: '1.5px dashed var(--accent)', background: 'color-mix(in srgb, var(--accent) 8%, transparent)', padding: 14 }}>
-        <span className="icon-btn" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}><Icon name="plus" stroke={2.6} /></span>
-        <div className="grow"><p className="h3">{L('Ajouter un entraînement', 'Add a workout')}</p><p className="xs muted">{L('Selon ton objectif et ton niveau, sur mesure avec le coach IA, ou créé par toi.', 'By goal and level, tailor-made by the AI coach, or built by you.')}</p></div>
-        <Icon name="next" />
-      </Link>
 
       {active && (
         <section className="col" style={{ gap: 8 }}>
           <h2 className="h2">{L('Mon programme', 'My program')}</h2>
-          <ProgramCard p={active} active />
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <div className="list">
+            <ProgramCard p={active} active />
             {active.days.map((d, i) => {
               const t = getTemplate(d.templateId);
               const st = week?.slots.find((x) => x.templateId === d.templateId && x.weekday === d.weekday)?.status;
               return t ? (
-                <Link key={i} to={`/seance/${t.id}?p=${active.id}`} className={`tag ${st === 'done' ? 'accent' : st === 'late' ? 'orange' : st === 'today' ? 'cyan' : ''}`} style={{ padding: '6px 10px' }}>
-                  {tx(t.name).split(' — ')[0]}{st === 'done' ? ' ✓' : ''}
+                <Link key={i} to={`/seance/${t.id}?p=${active.id}`} className="line">
+                  <span className="grow">{tx(t.name)}</span>
+                  <span className={`small ${st === 'done' ? 'accent' : 'muted'}`} style={st === 'late' ? { color: 'var(--orange)' } : undefined}>
+                    {st === 'done' ? L('Faite', 'Done') : st === 'late' ? L('À rattraper', 'To catch up') : st === 'today' ? L('Aujourd\'hui', 'Today') : d.weekday ? tx(WEEKDAYS[d.weekday - 1]) : ''}
+                  </span>
                 </Link>
               ) : null;
             })}
           </div>
-          {week?.slots.some((x) => x.status === 'late') && <p className="xs muted">{L('En orange : séances de la semaine pas encore faites, proposées en rattrapage sur l\'accueil.', 'Orange: this week\'s workouts not done yet, offered as catch-up on Home.')}</p>}
         </section>
       )}
 
@@ -98,8 +89,8 @@ function Mine() {
       )}
 
       <section className="col" style={{ gap: 8 }}>
-        <div className="row between"><h2 className="h2">{L('Mes séances', 'My sessions')}</h2><Link to="/creer" className="small accent" style={{ fontWeight: 600 }}>+ {L('Créer', 'Create')}</Link></div>
-        {myTpls.length === 0 && !empty && <p className="xs muted">{L('Ajoute des séances isolées (bras, abdos, HIIT…) depuis « Ajouter un entraînement », ou crée la tienne.', 'Add single sessions (arms, abs, HIIT…) from “Add a workout”, or build your own.')}</p>}
+        <div className="row between"><h2 className="h2">{L('Mes séances', 'My sessions')}</h2><Link to="/creer" className="btn text tap">{L('Créer', 'Create')}</Link></div>
+        {myTpls.length === 0 && !empty && <p className="xs muted">{L('Ajoute des séances isolées (bras, abdos, HIIT…) avec « Ajouter », ou crée la tienne.', 'Add single sessions (arms, abs, HIIT…) with “Add”, or build your own.')}</p>}
         <div className="list">
           {myTpls.map((t) => (
             <TemplateCard key={t.id} t={t} right={t.builtin
@@ -109,12 +100,11 @@ function Mine() {
         </div>
       </section>
 
-      {empty && <div className="empty small">{L('Rien ici pour l\'instant : commence par « Ajouter un entraînement ».', 'Nothing here yet: start with “Add a workout”.')}</div>}
-      <Link to="/seances?vue=tout" className="card link" style={{ padding: 12 }}>
-        <span className="icon-btn sm" style={{ background: 'var(--card2)', color: 'var(--accent)' }}><Icon name="list" size={18} /></span>
-        <div className="grow"><p className="small" style={{ fontWeight: 600 }}>{L('Toute la bibliothèque', 'The whole library')}</p><p className="xs muted">{L(`${programs.filter((p) => p.builtin).length} programmes, ${templates.filter((t) => t.builtin).length} séances`, `${programs.filter((p) => p.builtin).length} programs, ${templates.filter((t) => t.builtin).length} sessions`)}</p></div>
+      {empty && <div className="empty">{L('Tes programmes et tes séances seront rangés ici. Commence par « Ajouter ».', 'Your programs and sessions will be kept here. Start with “Add”.')}</div>}
+      <div className="list"><Link to="/seances?vue=tout" className="line">
+        <span className="grow"><span className="h3">{L('Toute la bibliothèque', 'The whole library')}</span><br /><span className="small muted">{L(`${programs.filter((p) => p.builtin).length} programmes, ${templates.filter((t) => t.builtin).length} séances`, `${programs.filter((p) => p.builtin).length} programs, ${templates.filter((t) => t.builtin).length} sessions`)}</span></span>
         <Icon name="next" size={18} />
-      </Link>
+      </Link></div>
     </>
   );
 }
@@ -145,8 +135,8 @@ export default function Library() {
           ? <div className="row" style={{ gap: 8 }}><Link to="/seances" className="icon-btn" aria-label={L('Retour', 'Back')}><Icon name="back" /></Link><h1 className="h1">{L('Bibliothèque', 'Library')}</h1></div>
           : <h1 className="h1">{L('Séances', 'Workouts')}</h1>}
         <div className="row" style={{ gap: 8 }}>
-          <Link to="/exercices" className="btn"><Icon name="dumbbell" size={16} />{L('Exercices', 'Exercises')}</Link>
-          {!all && <Link to="/ajouter" className="btn primary">+ {L('Ajouter', 'Add')}</Link>}
+          <Link to="/exercices" className="btn">{L('Exercices', 'Exercises')}</Link>
+          {!all && <Link to="/ajouter" className="btn primary">{L('Ajouter', 'Add')}</Link>}
         </div>
       </div>
       {!all ? <Mine /> : <>
@@ -159,8 +149,7 @@ export default function Library() {
       {tab === 'programmes' && (
         <>
           <Link to="/coach" className="banner info">
-            <Icon name="sparkle" size={22} />
-            <div className="grow"><p className="h3">{L('Programme sur mesure', 'Tailor-made program')}</p><p className="xs soft">{L('Le coach IA crée un programme selon ton profil et ton matériel.', 'The AI coach builds a plan for your profile and equipment.')}</p></div>
+            <div className="grow"><p className="h3">{L('Programme sur mesure', 'Tailor-made program')}</p><p className="xs soft">{L('Le coach IA le compose selon ton profil et ton matériel.', 'The AI coach builds a plan for your profile and equipment.')}</p></div>
             <Icon name="next" />
           </Link>
           <div className="chips">
@@ -171,7 +160,7 @@ export default function Library() {
           <div className="list">
             {progList.map((p) => <ProgramCard key={p.id} p={p} active={p.id === activeId} />)}
           </div>
-          <Link to="/nouveau-programme" className="btn dashed lg block">+ {L('Composer mon programme', 'Build my own program')}</Link>
+          <Link to="/nouveau-programme" className="btn ghost block">{L('Composer mon programme', 'Build my own program')}</Link>
         </>
       )}
 

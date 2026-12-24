@@ -28,7 +28,7 @@ const WU_CARDIO = [w('High_Knees', '30 s'), w('Butt_Kicks', '30 s'), w('Worlds_G
 
 export const BUILTIN_TEMPLATES: Template[] = [
   /* ---------- Sèche 5 jours ---------- */
-  tpl('s5_j1', T('J1 — Poussée lourde', 'D1 — Heavy push'), 'muscu', 'salle', 2, 65,
+  tpl('s5_j1', T('J1 · Poussée lourde', 'D1 · Heavy push'), 'muscu', 'salle', 2, 65,
     T('Développé couché lourd puis volume pecs, épaules et triceps.', 'Heavy bench press, then chest, shoulder and triceps volume.'), [
       it('Barbell_Bench_Press_-_Medium_Grip', 4, '4-6', 180),
       it('Close-Grip_Barbell_Bench_Press', 3, '6-8', 150),
@@ -36,7 +36,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Side_Lateral_Raise', 3, '12-15', 60),
       it('Triceps_Pushdown', 3, '10-12', 60, { label: T('Extensions triceps poulie', 'Cable triceps pushdown') })
     ], [w('x_rotation_thoracique', side(8)), w('x_wall_slides', '10'), w('x_pompes_omoplates', '10')], { cardioAfter: true }),
-  tpl('s5_j2', T('J2 — Tirage', 'D2 — Pull'), 'muscu', 'salle', 2, 60,
+  tpl('s5_j2', T('J2 · Tirage', 'D2 · Pull'), 'muscu', 'salle', 2, 60,
     T('Dos en largeur et en épaisseur, arrière d\'épaules et biceps.', 'Back width and thickness, rear delts and biceps.'), [
       it('Wide-Grip_Lat_Pulldown', 4, '6-10', 150, { label: T('Tractions ou tirage prise large', 'Pull-ups or wide-grip pulldown') }),
       it('Dumbbell_Incline_Row', 3, '8-10', 120, { label: T('Rowing avec appui poitrine', 'Chest-supported row') }),
@@ -44,7 +44,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Face_Pull', 3, '12-15', 60),
       it('Barbell_Curl', 3, '8-10', 75)
     ], [w('Cat_Stretch', '10'), w('x_dead_hang', '20-30 s'), w('Face_Pull', T('15 très léger', '15 very light'))], { cardioAfter: true }),
-  tpl('s5_j3', T('J3 — Jambes + abdos', 'D3 — Legs + abs'), 'muscu', 'salle', 2, 60,
+  tpl('s5_j3', T('J3 · Jambes + abdos', 'D3 · Legs + abs'), 'muscu', 'salle', 2, 60,
     T('Squat lourd, presse, ischios, mollets et gainage suspendu.', 'Heavy squat, leg press, hamstrings, calves and hanging core.'), [
       it('Barbell_Squat', 3, '5-6', 180),
       it('Leg_Press', 3, '10-12', 120),
@@ -52,7 +52,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Standing_Calf_Raises', 3, '12-15', 60),
       it('Hanging_Leg_Raise', 3, '10-15', 60)
     ], [w('x_genou_mur', side(10)), w('x_hanche_9090', side(5)), w('Goblet_Squat', T('2 × 5, pause 3 s en bas', '2 × 5, 3 s pause at the bottom'))]),
-  tpl('s5_j4', T('J4 — Épaules + bench volume', 'D4 — Shoulders + bench volume'), 'muscu', 'salle', 2, 60,
+  tpl('s5_j4', T('J4 · Épaules + bench volume', 'D4 · Shoulders + bench volume'), 'muscu', 'salle', 2, 60,
     T('Développé militaire, développé couché marqué et isolation.', 'Overhead press, paused bench and isolation work.'), [
       it('Seated_Barbell_Military_Press', 3, '6-8', 150, { label: T('Développé militaire assis (dossier)', 'Seated overhead press (back support)') }),
       it('Barbell_Bench_Press_-_Medium_Grip', 3, '5-6', 150, { label: T('Développé couché pause (1 s)', 'Paused bench press (1 s)'), note: T('Marque 1 s d\'arrêt sur la poitrine.', 'Hold 1 s on the chest.') }),
@@ -60,7 +60,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Standing_Low-Pulley_Deltoid_Raise', 3, '12-15', 60, { label: T('Élévations latérales poulie', 'Cable lateral raise') }),
       it('Cable_Rope_Overhead_Triceps_Extension', 3, '10-12', 60)
     ], [w('x_rotation_thoracique', side(8)), w('x_wall_slides', '10'), w('External_Rotation_with_Cable', side(12))], { cardioAfter: true }),
-  tpl('s5_j5', T('J5 — Dos + soulevé de terre', 'D5 — Back + deadlift'), 'muscu', 'salle', 2, 60,
+  tpl('s5_j5', T('J5 · Dos + soulevé de terre', 'D5 · Back + deadlift'), 'muscu', 'salle', 2, 60,
     T('Soulevé de terre, tirages, biceps et abdos à la poulie.', 'Deadlift, rows, biceps and cable abs.'), [
       it('Barbell_Deadlift', 3, '4-5', 180),
       it('V-Bar_Pulldown', 3, '8-10', 120, { label: T('Tirage poitrine prise neutre', 'Neutral-grip pulldown') }),
@@ -70,7 +70,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ], [w('Cat_Stretch', '10'), w('x_bird_dog', side(6)), w('Butt_Lift_Bridge', '12'), w('x_charniere_baton', '8')]),
 
   /* ---------- Push Pull Legs ---------- */
-  tpl('ppl_push_a', T('Push A — Pecs dominante', 'Push A — Chest focus'), 'muscu', 'salle', 2, 60,
+  tpl('ppl_push_a', T('Push A · Pecs dominante', 'Push A · Chest focus'), 'muscu', 'salle', 2, 60,
     T('Développé couché lourd, épaules et triceps.', 'Heavy bench, shoulders and triceps.'), [
       it('Barbell_Bench_Press_-_Medium_Grip', 4, '6-8', 150),
       it('Seated_Dumbbell_Press', 3, '8-10', 120),
@@ -79,7 +79,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Triceps_Pushdown_-_Rope_Attachment', 3, '10-12', 60, { ss: true }),
       it('Cable_Rope_Overhead_Triceps_Extension', 2, '12-15', 60)
     ], WU_HAUT),
-  tpl('ppl_pull_a', T('Pull A — Largeur du dos', 'Pull A — Back width'), 'muscu', 'salle', 2, 60,
+  tpl('ppl_pull_a', T('Pull A · Largeur du dos', 'Pull A · Back width'), 'muscu', 'salle', 2, 60,
     T('Tractions, rowing barre, arrière d\'épaules, biceps.', 'Pull-ups, barbell rows, rear delts, biceps.'), [
       it('Pullups', 4, '6-10', 150),
       it('Bent_Over_Barbell_Row', 3, '8-10', 120),
@@ -88,7 +88,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Barbell_Curl', 3, '8-12', 60),
       it('Hammer_Curls', 2, '10-12', 60)
     ], [w('Cat_Stretch', '10'), w('x_dead_hang', '30 s'), w('Band_Pull_Apart', '15')]),
-  tpl('ppl_legs_a', T('Legs A — Squat', 'Legs A — Squat'), 'muscu', 'salle', 2, 65,
+  tpl('ppl_legs_a', T('Legs A · Squat', 'Legs A · Squat'), 'muscu', 'salle', 2, 65,
     T('Squat lourd, chaîne postérieure, mollets, abdos.', 'Heavy squat, posterior chain, calves, abs.'), [
       it('Barbell_Squat', 4, '6-8', 180),
       it('Romanian_Deadlift', 3, '8-10', 150),
@@ -97,7 +97,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Standing_Calf_Raises', 4, '12-15', 60),
       it('Hanging_Leg_Raise', 3, '10-15', 60)
     ], WU_BAS),
-  tpl('ppl_push_b', T('Push B — Épaules dominante', 'Push B — Shoulder focus'), 'muscu', 'salle', 2, 60,
+  tpl('ppl_push_b', T('Push B · Épaules dominante', 'Push B · Shoulder focus'), 'muscu', 'salle', 2, 60,
     T('Développé militaire, incliné, dips et isolation.', 'Overhead press, incline, dips and isolation.'), [
       it('Standing_Military_Press', 4, '5-8', 150),
       it('Barbell_Incline_Bench_Press_-_Medium_Grip', 3, '8-10', 120),
@@ -106,7 +106,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Cable_Seated_Lateral_Raise', 3, '12-15', 60),
       it('EZ-Bar_Skullcrusher', 3, '10-12', 60)
     ], WU_HAUT),
-  tpl('ppl_pull_b', T('Pull B — Épaisseur du dos', 'Pull B — Back thickness'), 'muscu', 'salle', 2, 60,
+  tpl('ppl_pull_b', T('Pull B · Épaisseur du dos', 'Pull B · Back thickness'), 'muscu', 'salle', 2, 60,
     T('Soulevé de terre, tirage, rowing unilatéral, trapèzes.', 'Deadlift, pulldown, one-arm row, traps.'), [
       it('Barbell_Deadlift', 3, '4-6', 180),
       it('Wide-Grip_Lat_Pulldown', 3, '8-12', 120),
@@ -115,7 +115,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Incline_Dumbbell_Curl', 3, '10-12', 60),
       it('Barbell_Shrug', 3, '10-12', 60)
     ], [w('Cat_Stretch', '10'), w('x_charniere_baton', '8'), w('Butt_Lift_Bridge', '12')]),
-  tpl('ppl_legs_b', T('Legs B — Fessiers & quadris', 'Legs B — Glutes & quads'), 'muscu', 'salle', 2, 65,
+  tpl('ppl_legs_b', T('Legs B · Fessiers & quadris', 'Legs B · Glutes & quads'), 'muscu', 'salle', 2, 65,
     T('Squat avant, bulgare, hip thrust et isolation.', 'Front squat, Bulgarian split squat, hip thrust and isolation.'), [
       it('Front_Barbell_Squat', 3, '6-8', 180),
       it('x_squat_bulgare', 3, '8-10', 120),
@@ -127,7 +127,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ], WU_BAS),
 
   /* ---------- Haut / Bas ---------- */
-  tpl('hb_haut_a', T('Haut A — Force', 'Upper A — Strength'), 'muscu', 'salle', 2, 60,
+  tpl('hb_haut_a', T('Haut A · Force', 'Upper A · Strength'), 'muscu', 'salle', 2, 60,
     T('Gros mouvements lourds pour le haut du corps.', 'Heavy compound lifts for the upper body.'), [
       it('Barbell_Bench_Press_-_Medium_Grip', 4, '5-6', 180),
       it('Bent_Over_Barbell_Row', 4, '6-8', 150),
@@ -136,7 +136,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Barbell_Curl', 2, '10-12', 60, { ss: true }),
       it('Triceps_Pushdown', 2, '10-12', 60)
     ], WU_HAUT),
-  tpl('hb_bas_a', T('Bas A — Force', 'Lower A — Strength'), 'muscu', 'salle', 2, 60,
+  tpl('hb_bas_a', T('Bas A · Force', 'Lower A · Strength'), 'muscu', 'salle', 2, 60,
     T('Squat lourd et chaîne postérieure.', 'Heavy squat and posterior chain.'), [
       it('Barbell_Squat', 4, '5-6', 180),
       it('Romanian_Deadlift', 3, '8-10', 150),
@@ -145,7 +145,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Standing_Calf_Raises', 3, '12-15', 60),
       sec('Plank', 3, '45-60', 45)
     ], WU_BAS),
-  tpl('hb_haut_b', T('Haut B — Volume', 'Upper B — Volume'), 'muscu', 'salle', 2, 60,
+  tpl('hb_haut_b', T('Haut B · Volume', 'Upper B · Volume'), 'muscu', 'salle', 2, 60,
     T('Plus de répétitions, haltères et poulies.', 'Higher reps with dumbbells and cables.'), [
       it('Incline_Dumbbell_Press', 4, '8-10', 120),
       it('Seated_Cable_Rows', 4, '10-12', 90),
@@ -155,7 +155,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Hammer_Curls', 2, '12', 60, { ss: true }),
       it('Cable_Rope_Overhead_Triceps_Extension', 2, '12', 60)
     ], WU_HAUT),
-  tpl('hb_bas_b', T('Bas B — Volume', 'Lower B — Volume'), 'muscu', 'salle', 2, 60,
+  tpl('hb_bas_b', T('Bas B · Volume', 'Lower B · Volume'), 'muscu', 'salle', 2, 60,
     T('Soulevé de terre, hack squat, fentes et gainage.', 'Deadlift, hack squat, lunges and core.'), [
       it('Barbell_Deadlift', 3, '4-6', 180),
       it('Hack_Squat', 3, '8-10', 120),
@@ -188,13 +188,13 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ], WU_FULL),
 
   /* ---------- Force 5×5 ---------- */
-  tpl('f5_a', T('5×5 — Séance A', '5×5 — Workout A'), 'muscu', 'salle', 2, 60,
+  tpl('f5_a', T('5×5 · Séance A', '5×5 · Workout A'), 'muscu', 'salle', 2, 60,
     T('Squat, développé couché, rowing. Ajoute 2,5 kg dès que les 5×5 passent.', 'Squat, bench, row. Add 2.5 kg as soon as all 5×5 are done.'), [
       it('Barbell_Squat', 5, '5', 180),
       it('Barbell_Bench_Press_-_Medium_Grip', 5, '5', 180),
       it('Bent_Over_Barbell_Row', 5, '5', 150)
     ], WU_BAS),
-  tpl('f5_b', T('5×5 — Séance B', '5×5 — Workout B'), 'muscu', 'salle', 2, 60,
+  tpl('f5_b', T('5×5 · Séance B', '5×5 · Workout B'), 'muscu', 'salle', 2, 60,
     T('Squat, développé militaire, soulevé de terre.', 'Squat, overhead press, deadlift.'), [
       it('Barbell_Squat', 5, '5', 180),
       it('Standing_Military_Press', 5, '5', 180),
@@ -245,7 +245,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   ], WU_HAUT),
 
   /* ---------- Spécial bras ---------- */
-  tpl('br_a', T('Bras A — Lourd', 'Arms A — Heavy'), 'muscu', 'salle', 3, 50, T('Charges lourdes et supersets.', 'Heavy loads and supersets.'), [
+  tpl('br_a', T('Bras A · Lourd', 'Arms A · Heavy'), 'muscu', 'salle', 3, 50, T('Charges lourdes et supersets.', 'Heavy loads and supersets.'), [
     it('Barbell_Curl', 4, '8-10', 90),
     it('Close-Grip_Barbell_Bench_Press', 4, '6-8', 120),
     it('Preacher_Curl', 3, '10-12', 60, { ss: true }),
@@ -253,7 +253,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     it('Hammer_Curls', 3, '12', 60, { ss: true }),
     it('Triceps_Pushdown_-_Rope_Attachment', 3, '12-15', 60)
   ], WU_HAUT),
-  tpl('br_b', T('Bras B — Congestion', 'Arms B — Pump'), 'muscu', 'salle', 3, 50, T('Volume, poulies et tension continue.', 'Volume, cables and constant tension.'), [
+  tpl('br_b', T('Bras B · Congestion', 'Arms B · Pump'), 'muscu', 'salle', 3, 50, T('Volume, poulies et tension continue.', 'Volume, cables and constant tension.'), [
     it('Incline_Dumbbell_Curl', 4, '10-12', 75),
     it('Dips_-_Triceps_Version', 4, '8-12', 90),
     it('Concentration_Curls', 3, '12', 60, { ss: true }),
@@ -264,14 +264,14 @@ export const BUILTIN_TEMPLATES: Template[] = [
   ], WU_HAUT),
 
   /* ---------- Fessiers & jambes ---------- */
-  tpl('gl_a', T('Fessiers A — Hip thrust', 'Glutes A — Hip thrust'), 'muscu', 'salle', 2, 55, T('Fessiers en force et en volume.', 'Glute strength and volume.'), [
+  tpl('gl_a', T('Fessiers A · Hip thrust', 'Glutes A · Hip thrust'), 'muscu', 'salle', 2, 55, T('Fessiers en force et en volume.', 'Glute strength and volume.'), [
     it('Barbell_Hip_Thrust', 4, '8-12', 120),
     it('x_squat_bulgare', 3, '10', 90),
     it('Romanian_Deadlift', 3, '10', 120),
     it('One-Legged_Cable_Kickback', 3, '12-15', 60),
     it('Thigh_Abductor', 3, '15-20', 60)
   ], [w('Butt_Lift_Bridge', '15'), w('Monster_Walk', T('10 pas / côté', '10 steps / side')), w('x_hanche_9090', side(5))]),
-  tpl('gl_b', T('Fessiers B — Unilatéral', 'Glutes B — Single leg'), 'muscu', 'salle', 2, 50, T('Travail unilatéral et finition.', 'Single-leg work and finishers.'), [
+  tpl('gl_b', T('Fessiers B · Unilatéral', 'Glutes B · Single leg'), 'muscu', 'salle', 2, 50, T('Travail unilatéral et finition.', 'Single-leg work and finishers.'), [
     it('Goblet_Squat', 4, '10-12', 90),
     it('Dumbbell_Step_Ups', 3, '10-12', 75),
     it('Single_Leg_Glute_Bridge', 3, '12-15', 60),
@@ -281,7 +281,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   ], [w('Butt_Lift_Bridge', '15'), w('Monster_Walk', T('10 pas / côté', '10 steps / side')), w('x_genou_mur', side(10))]),
 
   /* ---------- Maison haltères ---------- */
-  tpl('mh_a', T('Maison A — Haltères', 'Home A — Dumbbells'), 'muscu', 'maison', 1, 45, T('Une paire d\'haltères suffit.', 'One pair of dumbbells is enough.'), [
+  tpl('mh_a', T('Maison A · Haltères', 'Home A · Dumbbells'), 'muscu', 'maison', 1, 45, T('Une paire d\'haltères suffit.', 'One pair of dumbbells is enough.'), [
     it('Goblet_Squat', 4, '10-15', 75),
     it('Dumbbell_Floor_Press', 4, '8-12', 90),
     it('One-Arm_Dumbbell_Row', 4, '10-12', 75),
@@ -289,7 +289,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     it('Dumbbell_Bicep_Curl', 2, '12', 45, { ss: true }),
     it('Standing_Dumbbell_Triceps_Extension', 2, '12', 45)
   ], WU_FULL),
-  tpl('mh_b', T('Maison B — Haltères', 'Home B — Dumbbells'), 'muscu', 'maison', 1, 45, T('Chaîne postérieure, pompes et gainage.', 'Posterior chain, push-ups and core.'), [
+  tpl('mh_b', T('Maison B · Haltères', 'Home B · Dumbbells'), 'muscu', 'maison', 1, 45, T('Chaîne postérieure, pompes et gainage.', 'Posterior chain, push-ups and core.'), [
     it('Stiff-Legged_Dumbbell_Deadlift', 4, '10-12', 90),
     it('Pushups', 4, '8-20', 75),
     it('Bent_Over_Two-Dumbbell_Row', 4, '10-12', 75),
@@ -297,7 +297,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     it('Side_Lateral_Raise', 3, '12-15', 45),
     sec('Plank', 3, '45', 45)
   ], WU_FULL),
-  tpl('mh_c', T('Maison C — Haltères', 'Home C — Dumbbells'), 'muscu', 'maison', 2, 45, T('Unilatéral, épaules et abdos.', 'Single-leg, shoulders and abs.'), [
+  tpl('mh_c', T('Maison C · Haltères', 'Home C · Dumbbells'), 'muscu', 'maison', 2, 45, T('Unilatéral, épaules et abdos.', 'Single-leg, shoulders and abs.'), [
     it('x_squat_bulgare', 3, '10', 75),
     it('Dumbbell_Floor_Press', 3, '10-12', 75),
     it('Alternating_Renegade_Row', 3, '8-10', 75),
@@ -307,14 +307,14 @@ export const BUILTIN_TEMPLATES: Template[] = [
   ], WU_FULL),
 
   /* ---------- Calisthénie ---------- */
-  tpl('ca_a', T('Calisthénie A — Bases', 'Calisthenics A — Basics'), 'calisthenie', 'maison', 1, 40, T('Pompes, rowing inversé, squats, dips.', 'Push-ups, inverted rows, squats, dips.'), [
+  tpl('ca_a', T('Calisthénie A · Bases', 'Calisthenics A · Basics'), 'calisthenie', 'maison', 1, 40, T('Pompes, rowing inversé, squats, dips.', 'Push-ups, inverted rows, squats, dips.'), [
     it('Pushups', 4, '5-12', 90),
     it('Inverted_Row', 4, '6-12', 90),
     it('Bodyweight_Squat', 3, '15-20', 60),
     it('Bench_Dips', 3, '8-12', 60),
     sec('x_hollow', 3, '20-30', 45)
   ], WU_FULL),
-  tpl('ca_b', T('Calisthénie B — Progression', 'Calisthenics B — Progression'), 'calisthenie', 'maison', 1, 40, T('Vers la première traction et le handstand.', 'Toward your first pull-up and handstand.'), [
+  tpl('ca_b', T('Calisthénie B · Progression', 'Calisthenics B · Progression'), 'calisthenie', 'maison', 1, 40, T('Vers la première traction et le handstand.', 'Toward your first pull-up and handstand.'), [
     it('x_traction_negative', 4, '3-5', 120),
     it('x_pike_pushup', 3, '6-10', 90),
     it('Bodyweight_Walking_Lunge', 3, '10-12', 60),
@@ -395,7 +395,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     T('Plus long, toujours facile. Augmente de 5 min par semaine.', 'Longer, still easy. Add 5 min per week.'), [
       it('x_course_endurance', 1, '45-60', 0, { label: T('Sortie longue', 'Long run') })
     ], WU_CARDIO),
-  tpl('cardio_seche', T('Cardio sèche — marche inclinée', 'Cutting cardio — incline walk'), 'cardio', 'salle', 1, 30,
+  tpl('cardio_seche', T('Cardio sèche : marche inclinée', 'Cutting cardio: incline walk'), 'cardio', 'salle', 1, 30,
     T('30 min de marche inclinée : brûle des calories sans gêner la récupération.', '30 min incline walk: burns calories without hurting recovery.'), [
       it('x_marche_inclinee', 1, '25-35', 0)
     ]),
@@ -479,20 +479,20 @@ export const BUILTIN_PROGRAMS: Program[] = [
       T('Cardio après la séance : 20 à 30 min de marche inclinée.', 'Post-workout cardio: 20 to 30 min incline walk.'),
       T('Saisie rapide : tape « 80 x 6 » pour noter une série.', 'Quick entry: type “80 x 6” to log a set.')
     ] }),
-  P({ id: 'p_ppl', name: T('Push Pull Legs — 6 jours', 'Push Pull Legs — 6 days'), goal: 'masse', level: 2, place: 'salle', perWeek: 6,
+  P({ id: 'p_ppl', name: T('Push Pull Legs, 6 jours', 'Push Pull Legs, 6 days'), goal: 'masse', level: 2, place: 'salle', perWeek: 6,
     desc: T('Le classique de la prise de muscle : chaque muscle deux fois par semaine.', 'The classic for muscle gain: each muscle twice a week.'),
     days: days(['ppl_push_a', 'ppl_pull_a', 'ppl_legs_a', 'ppl_push_b', 'ppl_pull_b', 'ppl_legs_b'], [1, 2, 3, 4, 5, 6]), cycle: BLOCS_4,
     tips: [T('Si 6 jours c\'est trop, fais-le en rotation sur 3 ou 4 jours.', 'If 6 days is too much, rotate it over 3 or 4 days.')] }),
-  P({ id: 'p_hautbas', name: T('Haut / Bas — 4 jours', 'Upper / Lower — 4 days'), goal: 'masse', level: 2, place: 'salle', perWeek: 4,
+  P({ id: 'p_hautbas', name: T('Haut / Bas, 4 jours', 'Upper / Lower, 4 days'), goal: 'masse', level: 2, place: 'salle', perWeek: 4,
     desc: T('Force et volume, idéal avec un emploi du temps chargé.', 'Strength and volume, ideal with a busy schedule.'),
     days: days(['hb_haut_a', 'hb_bas_a', 'hb_haut_b', 'hb_bas_b'], [1, 2, 4, 5]), cycle: BLOCS_4 }),
-  P({ id: 'p_fullbody', name: T('Full body débutant — 3 jours', 'Beginner full body — 3 days'), goal: 'forme', level: 1, place: 'salle', perWeek: 3,
+  P({ id: 'p_fullbody', name: T('Full body débutant, 3 jours', 'Beginner full body, 3 days'), goal: 'forme', level: 1, place: 'salle', perWeek: 3,
     desc: T('Pour démarrer la muscu : tout le corps, 3 fois par semaine, en alternant A et B.', 'To start lifting: whole body, 3 times a week, alternating A and B.'),
     days: days(['fb_a', 'fb_b']) }),
   P({ id: 'p_5x5', name: T('Force 5×5', 'Strength 5×5'), goal: 'force', level: 2, place: 'salle', perWeek: 3,
     desc: T('Trois gros mouvements par séance, 5 séries de 5. Simple et redoutable.', 'Three big lifts per session, 5 sets of 5. Simple and brutal.'),
     days: days(['f5_a', 'f5_b']) }),
-  P({ id: 'p_split', name: T('Split 5 jours — Hypertrophie', '5-day split — Hypertrophy'), goal: 'masse', level: 2, place: 'salle', perWeek: 5,
+  P({ id: 'p_split', name: T('Split 5 jours, hypertrophie', '5-day split, hypertrophy'), goal: 'masse', level: 2, place: 'salle', perWeek: 5,
     desc: T('Un groupe musculaire par jour, beaucoup de volume.', 'One muscle group per day, lots of volume.'),
     days: days(['sp_pecs', 'sp_dos', 'sp_epaules', 'sp_jambes', 'sp_bras'], [1, 2, 3, 4, 5]), cycle: BLOCS_4 }),
   P({ id: 'p_bras', name: T('Spécial bras', 'Arm specialisation'), goal: 'masse', level: 3, place: 'salle', perWeek: 2,
@@ -501,7 +501,7 @@ export const BUILTIN_PROGRAMS: Program[] = [
   P({ id: 'p_fessiers', name: T('Fessiers & jambes', 'Glutes & legs'), goal: 'forme', level: 2, place: 'salle', perWeek: 2,
     desc: T('Hip thrust, bulgares et isolation pour des fessiers forts.', 'Hip thrusts, split squats and isolation for strong glutes.'),
     days: days(['gl_a', 'gl_b']) }),
-  P({ id: 'p_maison', name: T('Maison avec haltères — 3 jours', 'Home dumbbells — 3 days'), goal: 'forme', level: 1, place: 'maison', perWeek: 3,
+  P({ id: 'p_maison', name: T('Maison avec haltères, 3 jours', 'Home dumbbells, 3 days'), goal: 'forme', level: 1, place: 'maison', perWeek: 3,
     desc: T('Une paire d\'haltères, 45 minutes, tout le corps.', 'One pair of dumbbells, 45 minutes, whole body.'),
     days: days(['mh_a', 'mh_b', 'mh_c'], [1, 3, 5]) }),
   P({ id: 'p_cali', name: T('Calisthénie débutant', 'Beginner calisthenics'), goal: 'forme', level: 1, place: 'maison', perWeek: 3,

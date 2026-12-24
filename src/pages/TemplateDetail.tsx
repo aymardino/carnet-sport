@@ -51,17 +51,16 @@ export default function TemplateDetail() {
           : <Link to={`/creer/${t.id}`} className="btn sm"><Icon name="edit" size={16} />{L('Modifier', 'Edit')}</Link>
       } />
 
-      <section className="card row" style={{ padding: 14 }}>
-        <MuscleMap p={[...muscles]} s={[...second]} size={84} />
+      <section className="row" style={{ gap: 14 }}>
         <div className="grow">
-          <p className="xs muted" style={{ fontWeight: 600 }}>{tx(TYPES[t.type])} · {tx(PLACES[t.place])} · {tx(LEVELS[t.level])}</p>
-          <h1 className="display" style={{ fontSize: 22, marginTop: 2 }}>{tx(t.name)}</h1>
-          <p className="small soft" style={{ marginTop: 4 }}>{t.items.length} {L('exercices', 'exercises')} · {t.items.reduce((n, i) => n + i.sets, 0)} {L('séries', 'sets')} · ~{t.duration} min</p>
+          <h1 className="title-xl">{tx(t.name)}</h1>
+          <p className="small muted" style={{ marginTop: 6 }}>{tx(TYPES[t.type])}, {tx(LEVELS[t.level]).toLowerCase()}, {tx(PLACES[t.place]).toLowerCase()}. {t.items.length} {L('exercices', 'exercises')}, {t.items.reduce((n, i) => n + i.sets, 0)} {L('séries', 'sets')}, {L('environ', 'about')} {t.duration} min.</p>
         </div>
+        <MuscleMap p={[...muscles]} s={[...second]} size={96} full bg="transparent" />
       </section>
       {t.desc && <p className="soft small">{tx(t.desc)}</p>}
       {t.builtin && <div className="row between"><span className="xs muted">{L('Garde-la dans « Mes séances » pour la retrouver vite.', 'Keep it in “My sessions” to find it fast.')}</span><SaveToggle id={t.id} /></div>}
-      {deload && <div className="banner info small"><Icon name="pulse" />{L('Semaine de décharge : séries divisées par deux, charges −10 %.', 'Deload week: half the sets, weights −10%.')}</div>}
+      {deload && <div className="banner info small">{L('Semaine de décharge : séries divisées par deux, charges −10 %.', 'Deload week: half the sets, weights −10%.')}</div>}
 
       {t.warmup.length > 0 && (
         <section className="col">
@@ -92,23 +91,22 @@ export default function TemplateDetail() {
             const sug = suggest(it, ex, last, deload, settings, lang);
             const prevSs = i > 0 && t.items[i - 1].ss;
             return (
-              <Link key={i} to={`/exercice/${ex.id}`} className="card" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, marginTop: prevSs ? -4 : 0, borderTopLeftRadius: prevSs ? 4 : undefined, borderTopRightRadius: prevSs ? 4 : undefined }}>
+              <Link key={i} to={`/exercice/${ex.id}`} className="card" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div className="row" style={{ gap: 12 }}>
                   <Thumb ex={ex} size={60} />
                   <div className="grow">
-                    {(it.ss || prevSs) && <span className="tiny accent">Superset</span>}
                     <p className="h3 clamp2">{it.label ? tx(it.label) : exName(ex, lang)}</p>
-                    <p className="xs muted" style={{ marginTop: 2 }}>{itemTarget(it, L)}</p>
+                    <p className="xs muted" style={{ marginTop: 2 }}>{itemTarget(it, L)}{it.ss || prevSs ? <b className="accent"> · superset</b> : null}</p>
                   </div>
                 </div>
                 {last && <p className="xs soft">{L('Dernière fois', 'Last time')} : {doneSets(last).map((s) => fmtSet(s, ex, lang, it.time)).join(' · ')}</p>}
-                <p className="xs" style={{ color: sug.kind === 'up' ? 'var(--accent)' : 'var(--muted)' }}>{sug.kind === 'up' ? '↑ ' : ''}{sug.text}</p>
+                <p className="xs" style={{ color: sug.kind === 'up' ? 'var(--accent-text)' : 'var(--muted)', fontWeight: sug.kind === 'up' ? 600 : undefined }}>{sug.text}</p>
                 {it.note && <p className="xs muted">{L('Note', 'Note')} : {tx(it.note)}</p>}
               </Link>
             );
           })}
         </div>
-        {t.cardioAfter && <div className="card small soft row"><Icon name="pulse" />{L('Cardio après la séance (marche inclinée, vélo…)', 'Cardio after the session (incline walk, bike…)')}</div>}
+        {t.cardioAfter && <div className="small soft">{L('Cardio après la séance (marche inclinée, vélo…)', 'Cardio after the session (incline walk, bike…)')}</div>}
       </section>
 
       {!t.builtin && (

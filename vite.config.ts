@@ -30,10 +30,17 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
+        // polices de l'apparence Carnet : gardées en cache seulement si elle est utilisée
+        globIgnores: ['**/ibm-plex-*'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         importScripts: ['sw-notif.js'],
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith('.woff2'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'polices', expiration: { maxEntries: 12 } }
+          },
           {
             // Photos des exercices (free-exercise-db) : gardées en cache pour l'usage hors ligne.
             urlPattern: ({ url }) => url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'raw.githubusercontent.com',

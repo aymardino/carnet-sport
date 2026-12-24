@@ -7,3 +7,7 @@ carnet-sport-*.json
 forge-sauvegarde-*.json
 mon-carnet*.json
 private/
+
+# rapports de travail Impeccable
+.impeccable/
+*.tsbuildinfo

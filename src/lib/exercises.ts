@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type { Exercise, Lang, Program, Template } from '../types';
 import { CUSTOM_EXERCISES } from '../data/custom';
 import { BUILTIN_PROGRAMS, BUILTIN_TEMPLATES } from '../data/library';
@@ -7,10 +7,18 @@ import { useStore } from './store';
 let LIB: Exercise[] = [];
 let BY_ID = new Map<string, Exercise>();
 
-/** Appelé au démarrage avec la base d'exercices (chargée à part pour un démarrage rapide). */
+/* La base (145 Ko compressés) arrive après le premier affichage : l'accueil ne l'attend pas. */
+let ready = false;
+const waiting = new Set<() => void>();
+export const libraryReady = () => ready;
+export const useLibraryReady = () => useSyncExternalStore((cb) => { waiting.add(cb); return () => waiting.delete(cb); }, libraryReady);
+export const whenLibrary = () => (ready ? Promise.resolve() : new Promise<void>((ok) => { const cb = () => { waiting.delete(cb); ok(); }; waiting.add(cb); }));
+
 export function setLibrary(list: Exercise[]) {
   LIB = [...list, ...CUSTOM_EXERCISES];
   BY_ID = new Map(LIB.map((e) => [e.id, e]));
+  ready = true;
+  [...waiting].forEach((f) => f());
 }
 
 const UNKNOWN = (id: string): Exercise => ({
@@ -50,6 +58,21 @@ export function useTemplates(): Template[] {
 export function usePrograms(): Program[] {
   const mine = useStore((s) => s.programs);
   return useMemo(() => [...mine, ...BUILTIN_PROGRAMS], [mine]);
+}
+/** Photo d'un programme : une image différente pour chacun, prise parmi ses exercices. */
+const COVERS = new Map<string, string>();
+export function programCover(p: Program): Exercise | undefined {
+  const items = (x: Program) => x.days.flatMap((d) => getTemplate(d.templateId)?.items.map((i) => getEx(i.ex)) ?? []).filter((e) => e.img > 0 || e.photo);
+  if (!COVERS.size && LIB.length) {
+    const used = new Set<string>();
+    for (const b of BUILTIN_PROGRAMS) {
+      const list = items(b);
+      const e = list.find((x) => !used.has(x.id)) ?? list[0];
+      if (e) { used.add(e.id); COVERS.set(b.id, e.id); }
+    }
+  }
+  const id = COVERS.get(p.id);
+  return id ? getEx(id) : items(p)[0];
 }
 export function getTemplate(id: string | undefined): Template | undefined {
   if (!id) return undefined;

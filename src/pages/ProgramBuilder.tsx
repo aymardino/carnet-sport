@@ -44,14 +44,14 @@ export default function ProgramBuilder() {
     <div className="page no-nav" style={{ paddingBottom: 110 }}>
       <TopBar title={p ? L('Modifier le programme', 'Edit program') : L('Nouveau programme', 'New program')}
         right={<button className="btn sm primary" onClick={submit}>{L('Enregistrer', 'Save')}</button>} />
-      <label className="field"><span>{L('NOM', 'NAME')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Mon PPL d\'hiver', 'E.g. My winter PPL')} /></label>
+      <label className="field"><span>{L('Nom', 'Name')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Mon PPL d\'hiver', 'E.g. My winter PPL')} /></label>
       <label className="field"><span>DESCRIPTION</span><input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
-      <div className="field"><span>{L('OBJECTIF', 'GOAL')}</span>
+      <div className="field"><span>{L('Objectif', 'Goal')}</span>
         <div className="chips wrap">{(Object.keys(GOALS) as Goal[]).map((g) => <button key={g} className={`chip ${goal === g ? 'on' : ''}`} onClick={() => setGoal(g)}>{tx(GOALS[g])}</button>)}</div></div>
       <div className="grid2">
-        <label className="field"><span>{L('LIEU', 'PLACE')}</span>
+        <label className="field"><span>{L('Lieu', 'Place')}</span>
           <select className="input" value={place} onChange={(e) => setPlace(e.target.value as Place)}>{(Object.keys(PLACES) as Place[]).map((k) => <option key={k} value={k}>{tx(PLACES[k])}</option>)}</select></label>
-        <label className="field"><span>{L('NIVEAU', 'LEVEL')}</span>
+        <label className="field"><span>{L('Niveau', 'Level')}</span>
           <select className="input" value={level} onChange={(e) => setLevel(Number(e.target.value))}>{[1, 2, 3].map((k) => <option key={k} value={k}>{tx(LEVELS[k])}</option>)}</select></label>
       </div>
 
@@ -84,12 +84,12 @@ export default function ProgramBuilder() {
         <p className="xs muted">{L('Ex. : 4 semaines normales puis 1 semaine de décharge.', 'E.g. 4 normal weeks then a 1-week deload.')}</p>
         {cycle.map((c, i) => (
           <div key={i} className="card" style={{ display: 'grid', gridTemplateColumns: '1.4fr 1.2fr 70px 36px', gap: 8, alignItems: 'end', padding: 10 }}>
-            <label className="field"><span>{L('NOM', 'NAME')}</span><input className="input" value={tx(c.label)} onChange={(e) => setCycle((cs) => cs.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} /></label>
+            <label className="field"><span>{L('Nom', 'Name')}</span><input className="input" value={tx(c.label)} onChange={(e) => setCycle((cs) => cs.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} /></label>
             <label className="field"><span>TYPE</span>
               <select className="input" value={c.kind} onChange={(e) => setCycle((cs) => cs.map((x, k) => (k === i ? { ...x, kind: e.target.value as CycleBlock['kind'] } : x)))}>
                 <option value="normal">{L('Normal', 'Normal')}</option><option value="decharge">{L('Décharge', 'Deload')}</option><option value="pause">{L('Pause', 'Break')}</option>
               </select></label>
-            <label className="field"><span>{L('SEM.', 'WKS')}</span><input className="input" inputMode="numeric" value={c.weeks} onChange={(e) => setCycle((cs) => cs.map((x, k) => (k === i ? { ...x, weeks: Math.max(1, Number(e.target.value) || 1) } : x)))} /></label>
+            <label className="field"><span>{L('Sem.', 'Wks')}</span><input className="input" inputMode="numeric" value={c.weeks} onChange={(e) => setCycle((cs) => cs.map((x, k) => (k === i ? { ...x, weeks: Math.max(1, Number(e.target.value) || 1) } : x)))} /></label>
             <button className="icon-btn sm" aria-label={L('Retirer', 'Remove')} onClick={() => setCycle((cs) => cs.filter((_, k) => k !== i))}><Icon name="close" size={16} /></button>
           </div>
         ))}

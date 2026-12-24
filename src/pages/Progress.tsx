@@ -4,7 +4,7 @@ import { uid, useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { exName, getEx } from '../lib/exercises';
 import { addDays, fmtDay, fmtShort, isoDate, mondayOf, parseIso, today } from '../lib/dates';
-import { bestOf, doneSets, sessionKm, sessionVolume } from '../lib/training';
+import { bestOf, doneSets, sessionKm, sessionName, sessionVolume } from '../lib/training';
 import { Icon, LineChart, Sheet, toast } from '../components/ui';
 import { Thumb } from '../components/Media';
 
@@ -64,19 +64,19 @@ function Body() {
 
   return (
     <>
-      <div className="grid3">
-        <div className="card stat"><div className="v">{current != null ? fmtNum(current, lang) : '—'}</div><div className="l">{L('kg (moy. semaine)', 'kg (weekly avg)')}</div></div>
-        <div className="card stat"><div className="v" style={{ color: rate != null && rate < 0 ? 'var(--accent)' : undefined }}>{rate != null ? `${rate > 0 ? '+' : ''}${fmtNum(rate, lang, 2)}` : '—'}</div><div className="l">{L('kg / semaine', 'kg / week')}</div></div>
-        <div className="card stat"><div className="v">{target && current != null ? fmtNum(current - target, lang) : '—'}</div><div className="l">{target ? L(`kg avant ${fmtNum(target, lang)}`, `kg to ${fmtNum(target, 'en')}`) : L('objectif ?', 'goal?')}</div></div>
+      <div className="stats">
+        <div className="stat"><div className="v">{current != null ? fmtNum(current, lang) : '—'}</div><div className="l">{L('kg (moy. semaine)', 'kg (weekly avg)')}</div></div>
+        <div className="stat"><div className="v" style={{ color: rate != null && rate < 0 ? 'var(--accent-text)' : undefined }}>{rate != null ? `${rate > 0 ? '+' : ''}${fmtNum(rate, lang, 2)}` : '—'}</div><div className="l">{L('kg / semaine', 'kg / week')}</div></div>
+        <div className="stat"><div className="v">{target && current != null ? fmtNum(current - target, lang) : '—'}</div><div className="l">{target ? L(`kg avant ${fmtNum(target, lang)}`, `kg to ${fmtNum(target, 'en')}`) : L('objectif ?', 'goal?')}</div></div>
       </div>
       <div className="row">
-        <button className="btn primary lg" style={{ flex: 1 }} onClick={() => setParams({ tab: 'corps', pesee: '1' })}><Icon name="scale" size={18} />{L('Ajouter une pesée', 'Add a weigh-in')}</button>
+        <button className="btn primary lg" style={{ flex: 1 }} onClick={() => setParams({ tab: 'corps', pesee: '1' })}>{L('Ajouter une pesée', 'Add a weigh-in')}</button>
         <button className="btn lg" onClick={() => {
           const v = window.prompt(L('Poids visé (kg)', 'Target weight (kg)'), target ? String(target) : '');
           if (v != null) setSettings({ targetKg: Number(v.replace(',', '.')) || undefined });
         }}>{L('Objectif', 'Goal')}</button>
       </div>
-      <p className="xs muted">{L('Conseil : pèse-toi 3 matins par semaine, à jeun, sur la même balance. La moyenne de la semaine compte, pas le chiffre du jour.', 'Tip: weigh yourself 3 mornings a week, fasted, on the same scale. The weekly average matters, not the daily number.')}</p>
+      <p className="xs muted">{L('Pèse-toi 3 matins par semaine, à jeun, sur la même balance. La moyenne de la semaine compte, pas le chiffre du jour.', 'Weigh yourself 3 mornings a week, fasted, on the same scale. The weekly average matters, not the daily number.')}</p>
 
       {withAvg.length >= 2 && (
         <div className="card">
@@ -99,9 +99,9 @@ function Body() {
                   <tr key={w.k} style={{ borderTop: '1px solid var(--line)', textAlign: 'right' }} className="num">
                     <td style={{ textAlign: 'left', padding: '10px 12px' }}>{fmtShort(parseIso(w.k), lang)}</td>
                     <td style={{ padding: 10, fontWeight: 600 }}>{w.avg != null ? fmtNum(w.avg, lang) : '—'}<span className="xs muted"> ({w.n})</span></td>
-                    <td style={{ padding: 10, color: w.delta != null && w.delta < 0 ? 'var(--accent)' : w.delta ? 'var(--orange)' : undefined }}>{w.delta != null ? `${w.delta > 0 ? '+' : ''}${fmtNum(w.delta, lang)}` : '—'}</td>
+                    <td style={{ padding: 10, color: w.delta != null && w.delta < 0 ? 'var(--accent-text)' : w.delta ? 'var(--orange)' : undefined }}>{w.delta != null ? `${w.delta > 0 ? '+' : ''}${fmtNum(w.delta, lang)}` : '—'}</td>
                     <td style={{ padding: 10 }}>{w.waist ? `${fmtNum(w.waist, lang)}` : '—'}</td>
-                    <td style={{ padding: '10px 12px' }}>{w.sessions}{w.cardio ? ` + ${w.cardio}♥` : ''}</td>
+                    <td style={{ padding: '10px 12px' }}>{w.sessions}{w.cardio ? ` + ${w.cardio} cardio` : ''}</td>
                   </tr>
                 ))}
               </tbody>
@@ -128,10 +128,10 @@ function Body() {
       {open && (
         <Sheet onClose={close}>
           <h2 className="h2">{L('Nouvelle mesure', 'New entry')}</h2>
-          <label className="field"><span>DATE</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value || today())} /></label>
+          <label className="field"><span>Date</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value || today())} /></label>
           <div className="grid2">
-            <label className="field"><span>{L('POIDS (KG)', 'WEIGHT (KG)')}</span><input className="input" inputMode="decimal" autoFocus value={kg} onChange={(e) => setKg(e.target.value)} placeholder="82,4" /></label>
-            <label className="field"><span>{L('TOUR DE TAILLE (CM)', 'WAIST (CM)')}</span><input className="input" inputMode="decimal" value={waist} onChange={(e) => setWaist(e.target.value)} placeholder={L('facultatif', 'optional')} /></label>
+            <label className="field"><span>{L('Poids (kg)', 'Weight (kg)')}</span><input className="input" inputMode="decimal" autoFocus value={kg} onChange={(e) => setKg(e.target.value)} placeholder="82,4" /></label>
+            <label className="field"><span>{L('Tour de taille (cm)', 'Waist (cm)')}</span><input className="input" inputMode="decimal" value={waist} onChange={(e) => setWaist(e.target.value)} placeholder={L('facultatif', 'optional')} /></label>
           </div>
           <button className="btn primary lg block" onClick={submit}>{L('Enregistrer', 'Save')}</button>
         </Sheet>
@@ -195,7 +195,7 @@ function History() {
             {list.map((s) => (
               <Link key={s.id} to={`/bilan/${s.id}`} className="card link" style={{ padding: 8 }}>
                 {s.entries[0] ? <Thumb ex={getEx(s.entries[0].ex)} size={48} /> : <span className="thumb" style={{ width: 48, height: 48 }} />}
-                <div className="grow"><p className="h3 ellipsis">{s.name}</p><p className="xs muted">{fmtDay(s.start, lang)} · {s.entries.length} {L('exercices', 'exercises')}</p></div>
+                <div className="grow"><p className="h3 ellipsis">{sessionName(s)}</p><p className="xs muted">{fmtDay(s.start, lang)} · {s.entries.length} {L('exercices', 'exercises')}</p></div>
                 <span className="small" style={{ fontWeight: 600 }}>{sessionVolume(s) ? `${fmtNum(sessionVolume(s) / 1000, lang)} t` : ''}</span>
               </Link>
             ))}

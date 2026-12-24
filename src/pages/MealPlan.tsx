@@ -77,10 +77,10 @@ export default function MealPlan() {
   return (
     <div className="page no-nav">
       <TopBar title={L('Plan de repas IA', 'AI meal plan')} />
-      <section className="card col">
+      <section className="col" style={{ gap: 14 }}>
         <p className="small soft">{L(`Objectifs : ${fmtKcal(train.kcal, lang)} kcal les jours d'entraînement, ${fmtKcal(rest.kcal, lang)} kcal les jours de repos · ${train.p} g de protéines.`,
           `Targets: ${fmtKcal(train.kcal, 'en')} kcal on training days, ${fmtKcal(rest.kcal, 'en')} kcal on rest days · ${train.p} g protein.`)}</p>
-        <label className="field"><span>{L('TES PRÉFÉRENCES', 'YOUR PREFERENCES')}</span>
+        <label className="field"><span>{L('Tes préférences', 'Your preferences')}</span>
           <textarea className="input" value={prefs} onChange={(e) => setPrefs(e.target.value)} placeholder={L('Ex. : halal, pas de poisson, cuisine ivoirienne, budget serré, je cuisine le dimanche…', 'E.g. halal, no fish, West African food, tight budget, I batch-cook on Sundays…')} /></label>
         <div className="seg">
           {[1, 3, 7].map((n) => <button key={n} className={days === n ? 'on' : ''} onClick={() => setDays(n)}>{n === 1 ? L('1 jour', '1 day') : L(`${n} jours`, `${n} days`)}</button>)}
@@ -88,9 +88,9 @@ export default function MealPlan() {
         <div className="col" style={{ gap: 6 }}>
           <p className="xs muted">{scheduled ? L(`D'après ton programme « ${program ? tx(program.name) : ''} ». Touche un jour pour le changer.`, `From your program “${program ? tx(program.name) : ''}”. Tap a day to change it.`) : L('Touche un jour pour indiquer si tu t\'entraînes.', 'Tap a day to mark it as a training day.')}</p>
           {planDays.map((d) => (
-            <button key={d.date} className="row between card tight" style={{ border: 0, width: '100%', padding: '8px 12px' }} aria-pressed={d.training}
+            <button key={d.date} className="line" aria-pressed={d.training}
               onClick={() => setOverride((o) => ({ ...o, [d.date]: !d.training }))}>
-              <span className="small" style={{ fontWeight: 600, textAlign: 'left' }}>{(() => { const x = fmtDay(parseIso(d.date), lang); return x.charAt(0).toUpperCase() + x.slice(1); })()}</span>
+              <span className="small grow" style={{ fontWeight: 600 }}>{(() => { const x = fmtDay(parseIso(d.date), lang); return x.charAt(0).toUpperCase() + x.slice(1); })()}</span>
               <span className="row" style={{ gap: 8 }}>
                 <span className="xs muted num" style={{ whiteSpace: 'nowrap' }}>{fmtKcal(d.t.kcal, lang)} kcal</span>
                 <span className={`tag ${d.training ? 'accent' : ''}`}>{d.training ? L('Entraînement', 'Training') : L('Repos', 'Rest')}</span>
@@ -99,7 +99,7 @@ export default function MealPlan() {
           ))}
         </div>
         <button className="btn primary lg block" disabled={busy} onClick={() => void generate()}>
-          <Icon name="sparkle" size={18} />{busy ? L('Claude prépare tes menus…', 'Claude is planning your meals…') : plan ? L('Générer un nouveau plan', 'Generate a new plan') : L('Générer mon plan', 'Generate my plan')}
+          {busy ? L('Préparation des menus…', 'Planning your meals…') : plan ? L('Refaire un plan', 'Make a new plan') : L('Préparer mes menus', 'Plan my meals')}
         </button>
         {busy && <p className="xs muted">{days > 1 ? L('Compte 30 à 60 secondes pour plusieurs jours.', 'Allow 30–60 seconds for several days.') : L('Environ 15 secondes.', 'About 15 seconds.')}</p>}
         {err && <p className="small" style={{ color: 'var(--red)' }}>{err}</p>}
@@ -117,10 +117,10 @@ export default function MealPlan() {
               return (
                 <div key={k} className="card col" style={{ gap: 8 }}>
                   <div className="row between">
-                    <div><p className="tiny muted">{mealLabel(m.meal, lang)}</p><p className="h3">{m.name}</p></div>
+                    <div><p className="h3">{m.name}</p><p className="small muted">{mealLabel(m.meal, lang)}</p></div>
                     <span className="small num" style={{ fontWeight: 700 }}>{fmtKcal(kcal, lang)}</span>
                   </div>
-                  {m.items.map((i, j) => <p key={j} className="xs soft">• {i.name} — {Math.round(i.g)} g <span className="muted">({fmtKcal(i.kcal, lang)} kcal)</span></p>)}
+                  {m.items.map((i, j) => <p key={j} className="xs soft">{i.name}, {Math.round(i.g)} g <span className="muted">({fmtKcal(i.kcal, lang)} kcal)</span></p>)}
                   <button className="btn sm" onClick={() => {
                     addLogs(aiItemsToLogs(m.items, logDate, m.meal, () => uid('f_')));
                     toast(logDate === today() ? L(`Ajouté au journal du jour (${mealLabel(m.meal, lang).toLowerCase()})`, `Added to today's diary (${mealLabel(m.meal, 'en').toLowerCase()})`)
@@ -132,14 +132,14 @@ export default function MealPlan() {
           </div>
           {plan.tips.length > 0 && (
             <section className="card col">
-              <div className="row"><Icon name="sparkle" size={18} className="accent" /><span className="tiny muted">{L('Conseils', 'Tips')}</span></div>
-              {plan.tips.map((t, i) => <p key={i} className="small soft">• {t}</p>)}
+              <h2 className="h2">{L('Conseils', 'Tips')}</h2>
+              {plan.tips.map((t, i) => <p key={i} className="small soft">{t}</p>)}
             </section>
           )}
           {plan.shopping.length > 0 && (
             <section className="card col">
               <button className="row between" style={{ background: 'none', border: 0, padding: 0, width: '100%' }} onClick={() => setShowShop((x) => !x)}>
-                <span className="row"><Icon name="cart" size={18} className="accent" /><span className="h3">{L('Liste de courses', 'Shopping list')}</span></span>
+                <span className="row"><span className="h3">{L('Liste de courses', 'Shopping list')}</span></span>
                 <Icon name={showShop ? 'up' : 'down'} size={18} />
               </button>
               {showShop && (

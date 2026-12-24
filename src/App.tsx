@@ -1,31 +1,52 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useStore } from './lib/store';
 import { useL } from './lib/i18n';
 import { Icon, ToastHost } from './components/ui';
 import Home from './pages/Home';
-import Library from './pages/Library';
-import ProgramDetail from './pages/ProgramDetail';
-import TemplateDetail from './pages/TemplateDetail';
-import Builder from './pages/Builder';
-import ProgramBuilder from './pages/ProgramBuilder';
-import Exercises from './pages/Exercises';
-import ExerciseDetail from './pages/ExerciseDetail';
-import Workout from './pages/Workout';
-import Summary from './pages/Summary';
-import Progress from './pages/Progress';
-import Settings from './pages/Settings';
-import Coach from './pages/Coach';
 import Onboarding from './pages/Onboarding';
-import Nutrition from './pages/Nutrition';
-import AddFood from './pages/AddFood';
-import NutritionGoals from './pages/NutritionGoals';
-import MealPlan from './pages/MealPlan';
-import AddWorkout from './pages/AddWorkout';
 import { preloadDrive } from './lib/drive';
 import { clearRestNotif, ringRest } from './lib/restAlarm';
-import { exName, getEx } from './lib/exercises';
+import { exName, getEx, useLibraryReady } from './lib/exercises';
 import { toast } from './components/ui';
+
+/* Chaque écran est un fichier à part ; ils sont tous préchargés dès que l'accueil est affiché. */
+const load = {
+  Library: () => import('./pages/Library'),
+  ProgramDetail: () => import('./pages/ProgramDetail'),
+  TemplateDetail: () => import('./pages/TemplateDetail'),
+  Builder: () => import('./pages/Builder'),
+  ProgramBuilder: () => import('./pages/ProgramBuilder'),
+  Exercises: () => import('./pages/Exercises'),
+  ExerciseDetail: () => import('./pages/ExerciseDetail'),
+  Workout: () => import('./pages/Workout'),
+  Summary: () => import('./pages/Summary'),
+  Progress: () => import('./pages/Progress'),
+  Settings: () => import('./pages/Settings'),
+  Coach: () => import('./pages/Coach'),
+  Nutrition: () => import('./pages/Nutrition'),
+  AddFood: () => import('./pages/AddFood'),
+  NutritionGoals: () => import('./pages/NutritionGoals'),
+  MealPlan: () => import('./pages/MealPlan'),
+  AddWorkout: () => import('./pages/AddWorkout'),
+};
+const Library = lazy(load.Library);
+const ProgramDetail = lazy(load.ProgramDetail);
+const TemplateDetail = lazy(load.TemplateDetail);
+const Builder = lazy(load.Builder);
+const ProgramBuilder = lazy(load.ProgramBuilder);
+const Exercises = lazy(load.Exercises);
+const ExerciseDetail = lazy(load.ExerciseDetail);
+const Workout = lazy(load.Workout);
+const Summary = lazy(load.Summary);
+const Progress = lazy(load.Progress);
+const Settings = lazy(load.Settings);
+const Coach = lazy(load.Coach);
+const Nutrition = lazy(load.Nutrition);
+const AddFood = lazy(load.AddFood);
+const NutritionGoals = lazy(load.NutritionGoals);
+const MealPlan = lazy(load.MealPlan);
+const AddWorkout = lazy(load.AddWorkout);
 
 function Nav() {
   const { L } = useL();
@@ -38,7 +59,7 @@ function Nav() {
     <nav className="nav" aria-label={L('Navigation principale', 'Main navigation')}>
       <div>
         <NavLink to="/" end><Icon name="home" size={22} />{L('Accueil', 'Home')}</NavLink>
-        <NavLink to="/seances" className={() => (inWorkouts ? 'active' : '')}><Icon name="grid" size={22} />{L('Séances', 'Workouts')}</NavLink>
+        <NavLink to="/seances" className={() => (inWorkouts ? 'active' : '')}><Icon name="dumbbell" size={22} />{L('Séances', 'Workouts')}</NavLink>
         <Link to={active ? '/entrainement' : '/?go=1'} className="fab" aria-label={active ? L('Reprendre la séance', 'Resume workout') : L('Ajouter : séance, repas, pesée', 'Add: workout, meal, weigh-in')}>
           <Icon name={active ? 'timer' : 'plus'} size={26} stroke={2.6} />
         </Link>
@@ -94,14 +115,20 @@ export default function App() {
     const q = new URLSearchParams(location.search).get('look');
     const l = q ?? look ?? 'sport';
     const el = document.documentElement;
-    if (l && l !== 'classique') { el.dataset.look = l; el.style.removeProperty('--accent'); }
-    else { delete el.dataset.look; el.style.setProperty('--accent', accent); }
+    el.dataset.look = l;
+    if (l === 'classique') el.style.setProperty('--accent', accent); else el.style.removeProperty('--accent');
+    if (l === 'carnet') void import('./fonts-carnet');
     // barre d'état du téléphone de la couleur du fond
     const bg = getComputedStyle(el).getPropertyValue('--bg').trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#0A0A0B');
   }, [accent, look]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  useEffect(() => { preloadDrive(); }, []);
+  useEffect(() => {
+    preloadDrive();
+    const t = setTimeout(() => Object.values(load).forEach((f) => void f().catch(() => undefined)), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  const ready = useLibraryReady();
   const prenom = useStore((s) => s.settings.profile.prenom);
   if (!prenom) return <><Onboarding /><ToastHost /></>;
   return (
@@ -109,8 +136,11 @@ export default function App() {
       <ScrollTop />
       <RestWatcher />
       <div className="app">
+        <Suspense fallback={<div className="boot" />}>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Home key={String(ready)} />} />
+          {!ready && <Route path="*" element={<div className="boot">{lang === 'en' ? 'Loading exercises…' : 'Chargement des exercices…'}</div>} />}
+          {ready && <>
           <Route path="/seances" element={<Library />} />
           <Route path="/programme/:id" element={<ProgramDetail />} />
           <Route path="/seance/:id" element={<TemplateDetail />} />
@@ -131,7 +161,9 @@ export default function App() {
           <Route path="/nutrition/objectifs" element={<NutritionGoals />} />
           <Route path="/nutrition/plan" element={<MealPlan />} />
           <Route path="*" element={<Home />} />
+          </>}
         </Routes>
+        </Suspense>
       </div>
       <Nav />
       <ToastHost />

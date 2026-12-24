@@ -63,21 +63,21 @@ export default function Builder() {
       <TopBar title={editable ? L('Modifier la séance', 'Edit session') : L('Nouvelle séance', 'New session')}
         right={<button className="btn sm primary" onClick={submit}>{L('Enregistrer', 'Save')}</button>} />
 
-      <label className="field"><span>{L('NOM DE LA SÉANCE', 'SESSION NAME')}</span>
+      <label className="field"><span>{L('Nom de la séance', 'Session name')}</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Haut du corps — mardi', 'E.g. Upper body — Tuesday')} /></label>
-      <div className="field"><span>{L('TYPE', 'TYPE')}</span>
+      <div className="field"><span>{L('Type', 'Type')}</span>
         <div className="chips wrap">
           {(Object.keys(TYPES) as SessionType[]).map((k) => <button key={k} className={`chip ${type === k ? 'on' : ''}`} aria-pressed={type === k} onClick={() => setType(k)}>{tx(TYPES[k])}</button>)}
         </div></div>
       <div className="grid2">
-        <div className="field"><span>{L('LIEU', 'PLACE')}</span>
+        <div className="field"><span>{L('Lieu', 'Place')}</span>
           <select className="input" value={place} onChange={(e) => setPlace(e.target.value as Place)}>
             {(Object.keys(PLACES) as Place[]).map((k) => <option key={k} value={k}>{tx(PLACES[k])}</option>)}
           </select></div>
-        <label className="field"><span>{L('DURÉE (MIN)', 'DURATION (MIN)')}</span>
+        <label className="field"><span>{L('Durée (min)', 'Duration (min)')}</span>
           <input className="input" type="number" inputMode="numeric" value={duration} onChange={(e) => setDuration(Number(e.target.value) || 0)} /></label>
       </div>
-      <label className="field"><span>{L('DESCRIPTION (FACULTATIF)', 'DESCRIPTION (OPTIONAL)')}</span>
+      <label className="field"><span>{L('Description (facultatif)', 'Description (optional)')}</span>
         <input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
 
       <section className="col">
@@ -104,7 +104,7 @@ export default function Builder() {
           const ex = getEx(it.ex);
           const time = it.time || ex.mode === 'duree';
           const cardio = ex.mode === 'cardio';
-          const unit = cardio ? 'MIN' : time ? L('SEC', 'SEC') : L('RÉPS', 'REPS');
+          const unit = cardio ? 'MIN' : time ? L('Sec', 'Sec') : L('Réps', 'Reps');
           return (
             <div key={i} className="card col" style={{ gap: 12, padding: 12 }}>
               <div className="row">
@@ -117,7 +117,7 @@ export default function Builder() {
                 <button className="icon-btn sm" aria-label={L('Retirer', 'Remove')} onClick={() => setItems((xs) => xs.filter((_, k) => k !== i))}><Icon name="close" size={16} /></button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1.5fr repeat(3, minmax(0, 1fr))', gap: 8 }}>
-                <div className="field"><span>{L('SÉRIES', 'SETS')}</span>
+                <div className="field"><span>{L('Séries', 'Sets')}</span>
                   <div className="stepper">
                     <button aria-label="-" onClick={() => upd(i, { sets: Math.max(1, it.sets - 1) })}>−</button>
                     <span>{it.sets}</span>
@@ -128,7 +128,7 @@ export default function Builder() {
                 <label className="field"><span>KG</span><NumInput className="cell" inputMode="decimal" placeholder="—" value={it.kg} onValue={(v) => upd(i, { kg: v })} /></label>
               </div>
               <div className="grid2">
-                <label className="field"><span>{L('REPOS', 'REST')}</span>
+                <label className="field"><span>{L('Repos', 'Rest')}</span>
                   <select className="input" value={it.rest} onChange={(e) => upd(i, { rest: Number(e.target.value) })}>
                     {RESTS.map((r) => <option key={r} value={r}>{r ? fmtSec(r) : L('Aucun', 'None')}</option>)}
                   </select></label>

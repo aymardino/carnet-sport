@@ -5,7 +5,7 @@ import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { exName, getEx, youtubeUrl } from '../lib/exercises';
 import { fmtDuration, fmtSec } from '../lib/dates';
-import { freeEntry, parseQuick, sessionSets, sessionVolume } from '../lib/training';
+import { freeEntry, parseQuick, sessionName, sessionSets, sessionVolume } from '../lib/training';
 import { driveAuto } from '../lib/drive';
 import { askNotif, notifSupported, unlockAudio } from '../lib/restAlarm';
 import { Icon, NumInput, Sheet, toast } from '../components/ui';
@@ -56,7 +56,7 @@ export default function Workout() {
   const hasWarmup = !!active?.warmup.length;
   const cur = active?.cur ?? (hasWarmup ? -1 : 0);
   useEffect(() => {
-    chipsRef.current?.querySelector('[data-on="1"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    chipsRef.current?.querySelector('[data-on="1"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [cur]);
 
   if (!active) {
@@ -176,14 +176,14 @@ export default function Workout() {
   const restLeft = active.restEnd ? Math.max(0, Math.ceil((active.restEnd - Date.now()) / 1000)) : 0;
 
   return (
-    <div className="page no-nav" style={{ paddingBottom: active.restEnd ? 120 : 40 }} onPointerDown={unlockAudio}>
+    <div className="page no-nav" style={{ paddingBottom: active.restEnd ? 140 : 40 }} onPointerDown={unlockAudio}>
       <div className="topbar">
         <button className="icon-btn" aria-label={L('Accueil (la séance continue)', 'Home (workout keeps running)')} onClick={() => nav('/')}><Icon name="back" /></button>
         <div className="title">
-          <p className="xs muted ellipsis" style={{ fontWeight: 500 }}>{active.name}{active.deload ? L(' · décharge', ' · deload') : ''}</p>
+          <p className="xs muted ellipsis" style={{ fontWeight: 500 }}>{sessionName(active)}{active.deload ? L(' · décharge', ' · deload') : ''}</p>
           <p className="display num" style={{ fontSize: 20 }}>{fmtDuration(Date.now() - active.start)}</p>
         </div>
-        <button className="btn sm" style={{ color: 'var(--accent)' }} onClick={() => setCur(finishIdx)}>{L('Terminer', 'Finish')}</button>
+        <button className="btn sm" style={{ color: 'var(--accent-text)' }} onClick={() => setCur(finishIdx)}>{L('Terminer', 'Finish')}</button>
       </div>
 
       {notifSupported() && !settings.notifAsked && typeof Notification !== 'undefined' && Notification.permission === 'default' && (
@@ -205,8 +205,8 @@ export default function Workout() {
         {active.entries.map((e, i) => {
           const done = e.sets.length > 0 && e.sets.every((s) => s.done);
           return (
-            <button key={i} data-on={cur === i ? 1 : 0} className={`chip ${cur === i ? 'on' : ''}`} onClick={() => setCur(i)} style={done && cur !== i ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined}>
-              {done ? '✓ ' : ''}{i + 1}. {(e.label ?? exName(getEx(e.ex), lang)).slice(0, 22)}
+            <button key={i} data-on={cur === i ? 1 : 0} className={`chip ${cur === i ? 'on' : ''} ${done ? 'done' : ''}`} onClick={() => setCur(i)}>
+              {done && <Icon name="check" size={14} stroke={3} />}{i + 1}. {(e.label ?? exName(getEx(e.ex), lang)).slice(0, 22)}
             </button>
           );
         })}
@@ -230,14 +230,14 @@ export default function Workout() {
                     onClick={() => update((s) => ({ ...s, warmupDone: on ? s.warmupDone.filter((x) => x !== key) : [...s.warmupDone, key] }))}>
                     <Thumb ex={ex} size={52} />
                     <div className="grow"><p className="h3 clamp2">{exName(ex, lang)}</p><p className="xs muted">{tx(w.dose)}</p></div>
-                    <span className={`check ${on ? 'on' : ''}`} style={{ width: 36, height: 36, borderRadius: 18 }}><Icon name="check" size={16} stroke={3} /></span>
+                    <span className={`check ${on ? 'on' : ''}`} ><Icon name="check" size={16} stroke={3} /></span>
                   </button>
                   <a className="icon-btn sm" href={youtubeUrl(ex, lang)} target="_blank" rel="noreferrer" aria-label={L('Vidéo', 'Video')}><Icon name="video" size={18} /></a>
                 </div>
               );
             })}
           </div>
-          <button className="btn primary lg block" onClick={() => setCur(0)}>{L('C\'est parti', 'Let\'s go')}<Icon name="next" size={18} /></button>
+          <button className="btn primary lg block" onClick={() => setCur(0)}>{L('Passer aux exercices', 'Go to the exercises')}</button>
         </section>
       )}
 
@@ -249,17 +249,17 @@ export default function Workout() {
         const pdc = ex.mode === 'pdc';
         const prevSs = cur > 0 && active.entries[cur - 1].ss;
         const allDone = entry.sets.length > 0 && entry.sets.every((s) => s.done);
-        const cols = cardio ? ['MIN', 'KM', 'RPE'] : time ? [L('+KG', '+KG'), 'SEC', 'RPE'] : [pdc ? '+KG' : 'KG', L('RÉPS', 'REPS'), 'RPE'];
+        const cols = cardio ? ['min', 'km', 'RPE'] : time ? ['+ kg', 's', 'RPE'] : [pdc ? '+ kg' : 'kg', L('reps', 'reps'), 'RPE'];
         return (
           <section className="col" style={{ gap: 14 }}>
             <Demo ex={ex} label={exName(ex, lang)} />
             <div className="row top between">
               <div className="grow">
-                {(entry.ss || prevSs) && <span className="tiny accent">Superset {entry.ss ? L('→ enchaîne avec le suivant', '→ go straight to the next one') : L('← avec le précédent', '← with the previous one')}</span>}
-                <h1 className="display" style={{ fontSize: 24, lineHeight: 1.15 }}>{entry.label ?? exName(ex, lang)}</h1>
+                <h1 className="title-xl">{entry.label ?? exName(ex, lang)}</h1>
                 <p className="small muted" style={{ marginTop: 2 }}>
                   {entry.target ? `${entry.target.sets} × ${entry.target.min === entry.target.max ? entry.target.max : `${entry.target.min}-${entry.target.max}`}${time ? ' s' : cardio ? ' min' : ''} · ${L('repos', 'rest')} ${fmtSec(entry.target.rest)}` : L('Exercice ajouté', 'Added exercise')}
                 </p>
+                {(entry.ss || prevSs) && <p className="small accent" style={{ fontWeight: 600 }}>{entry.ss ? L('Superset : enchaîne avec le suivant', 'Superset: go straight to the next one') : L('Superset avec le précédent', 'Superset with the previous one')}</p>}
               </div>
               <button className="icon-btn" aria-label={L('Options de l\'exercice', 'Exercise options')} onClick={() => setMenu(true)}><Icon name="list" size={18} /></button>
             </div>
@@ -270,35 +270,32 @@ export default function Workout() {
               </div>
             )}
             {!cardio && (
-              <button className="chip" style={{ alignSelf: 'flex-start', marginTop: entry.swappedFrom ? 0 : -6 }} onClick={() => setAlts(true)}>
+              <button className="chip" style={{ alignSelf: 'flex-start', marginTop: -4 }} onClick={() => setAlts(true)}>
                 {L('Machine prise ? Alternatives', 'Machine taken? Alternatives')}
               </button>
             )}
             {entry.suggestion && (
-              <div className="banner" style={{ background: 'var(--card)', padding: '10px 12px' }}>
-                <Icon name={entry.suggestion.includes('+') || entry.suggestion.includes('→') ? 'trophy' : 'sparkle'} size={20} className="accent" />
-                <p className="small">{entry.suggestion}</p>
-              </div>
+              <p style={{ fontWeight: 600 }}>{entry.suggestion}</p>
             )}
             {entry.tip && <p className="small soft">{L('Consigne', 'Cue')} : {entry.tip}</p>}
 
             {!cardio && !time && (
               <div className="row">
-                <input className="input" style={{ height: 42 }} value={quick} onChange={(e) => setQuick(e.target.value)}
+                <input className="input" value={quick} onChange={(e) => setQuick(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && applyQuick()} placeholder={L('Saisie rapide : 80 x 6, 80 x 5…', 'Quick entry: 80 x 6, 80 x 5…')} aria-label={L('Saisie rapide', 'Quick entry')} />
-                <button className="btn sm" style={{ height: 42 }} onClick={applyQuick} disabled={!quick.trim()}>OK</button>
+                <button className="btn" onClick={applyQuick} disabled={!quick.trim()}>OK</button>
               </div>
             )}
 
-            <div className="card col" style={{ gap: 6, padding: 10 }}>
-              <div className="setrow head"><span>#</span><span>{L('PRÉC.', 'PREV')}</span>{cols.map((c) => <span key={c} style={{ textAlign: 'center' }}>{c}</span>)}<span /></div>
+            <div className="col" style={{ gap: 6 }}>
+              <div className="setrow head"><span aria-hidden="true" /><span>{L('Avant', 'Last')}</span>{cols.map((c) => <span key={c} style={{ textAlign: 'center' }}>{c}</span>)}<span /></div>
               {entry.sets.map((st, j) => {
                 const ph = entry.hint;
                 const phReps = ph?.reps?.[j];
                 return (
-                  <div key={j} className="setrow" style={{ opacity: st.done ? 0.75 : 1 }}>
+                  <div key={j} className={`setrow ${st.done ? 'is-done' : ''}`}>
                     <span className="display" style={{ textAlign: 'center', fontWeight: 700 }}>{j + 1}</span>
-                    <span className="xs muted ellipsis">{ph?.prev?.[j] ?? '—'}</span>
+                    <span className="prev ellipsis">{ph?.prev?.[j] ?? '—'}</span>
                     {cardio ? (
                       <>
                         <NumInput className="cell" inputMode="decimal" aria-label="Minutes" placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec != null ? Math.round(st.sec / 60) : undefined} onValue={(v) => patchSet(cur, j, { sec: v != null ? v * 60 : undefined })} />
@@ -333,7 +330,7 @@ export default function Workout() {
                 })}>− {L('Série', 'Set')}</button>
               </div>
             </div>
-            <p className="xs muted">{L('Les valeurs grisées sont proposées : appuie sur ✓ pour les valider telles quelles.', 'Greyed values are suggestions: tap ✓ to accept them as they are.')}</p>
+            <p className="xs muted">{L('Les valeurs grises sont proposées : coche la série pour les garder.', 'Grey values are suggestions: tick the set to keep them.')}</p>
 
             <input className="input" value={entry.note ?? ''} placeholder={L('Note : sensation, douleur, réglage…', 'Note: feeling, pain, machine setting…')}
               onChange={(e) => patchEntry(cur, (x) => ({ ...x, note: e.target.value }))} aria-label={L('Note de l\'exercice', 'Exercise note')} />
@@ -350,21 +347,21 @@ export default function Workout() {
       {cur >= finishIdx && (
         <section className="col">
           <h1 className="h1">{L('Fin de séance', 'Wrap-up')}</h1>
-          <div className="grid3">
-            <div className="card stat"><div className="v">{doneCount}</div><div className="l">{L('séries', 'sets')}</div></div>
-            <div className="card stat"><div className="v">{fmtNum(sessionVolume(active) / 1000, lang)} t</div><div className="l">{L('volume', 'volume')}</div></div>
-            <div className="card stat"><div className="v num">{fmtDuration(Date.now() - active.start)}</div><div className="l">{L('durée', 'time')}</div></div>
+          <div className="stats">
+            <div className="stat"><div className="v">{doneCount}</div><div className="l">{L('séries', 'sets')}</div></div>
+            <div className="stat"><div className="v">{fmtNum(sessionVolume(active) / 1000, lang)} t</div><div className="l">{L('volume', 'volume')}</div></div>
+            <div className="stat"><div className="v num">{fmtDuration(Date.now() - active.start)}</div><div className="l">{L('durée', 'time')}</div></div>
           </div>
           {active.entries.some((e) => e.sets.some((s) => !s.done)) && <p className="small muted">{L('Les séries non validées ne seront pas enregistrées.', 'Unchecked sets won\'t be saved.')}</p>}
           {active.cardioAfter !== undefined && (
-            <label className="field"><span>{L('CARDIO APRÈS LA SÉANCE (MIN)', 'CARDIO AFTER THE SESSION (MIN)')}</span>
+            <label className="field"><span>{L('Cardio après la séance (min)', 'Cardio after the session (min)')}</span>
               <NumInput className="input" inputMode="numeric" value={active.cardioMin} placeholder={active.cardioAfter ? '20-30' : '0'} onValue={(v) => update((s) => ({ ...s, cardioMin: v }))} /></label>
           )}
-          <div className="field"><span>{L('DIFFICULTÉ RESSENTIE (RPE)', 'HOW HARD WAS IT (RPE)')}</span>
+          <div className="field"><span>{L('Difficulté ressentie (RPE)', 'How hard was it (RPE)')}</span>
             <div className="chips wrap">
               {[5, 6, 7, 8, 9, 10].map((r) => <button key={r} className={`chip ${active.rpe === r ? 'on' : ''}`} style={{ minWidth: 44 }} onClick={() => update((s) => ({ ...s, rpe: r }))}>{r}</button>)}
             </div></div>
-          <label className="field"><span>NOTES</span>
+          <label className="field"><span>Notes</span>
             <textarea className="input" value={active.notes ?? ''} onChange={(e) => update((s) => ({ ...s, notes: e.target.value }))} placeholder={L('Série en plus, douleur, sensations…', 'Extra set, pain, how you felt…')} /></label>
           <button className="btn primary lg block" onClick={finishWorkout}><Icon name="check" size={18} stroke={3} />{L('Terminer et enregistrer', 'Finish and save')}</button>
           <button className="btn danger block" onClick={() => { if (window.confirm(L('Abandonner cette séance ? Rien ne sera enregistré.', 'Discard this workout? Nothing will be saved.'))) { cancel(); nav('/'); } }}>{L('Abandonner la séance', 'Discard workout')}</button>
@@ -375,9 +372,8 @@ export default function Workout() {
       {active.restEnd && (
         <div className="timer-bar" role="timer" aria-live="off">
           <div className="grow">
-            <p className="tiny muted">{L('Repos', 'Rest')}</p>
-            <p className="display num" style={{ fontSize: 26 }}>{fmtSec(restLeft).replace(' s', '')}<span className="small muted">{restLeft < 60 ? ' s' : ''}</span></p>
-            <div className="progress" style={{ marginTop: 4 }}><div style={{ width: `${active.restTotal ? (100 * restLeft) / active.restTotal : 0}%` }} /></div>
+            <p className="display num" style={{ fontSize: 30, lineHeight: 1 }} aria-label={L('Repos restant', 'Rest left')}>{fmtSec(restLeft).replace(' s', '')}<span className="small muted" style={{ fontFamily: 'var(--font)', fontWeight: 500 }}>{restLeft < 60 ? ' s' : ''} {L('de repos', 'rest')}</span></p>
+            <div className="progress" style={{ marginTop: 8 }}><div style={{ width: `${active.restTotal ? (100 * restLeft) / active.restTotal : 0}%` }} /></div>
           </div>
           <button className="btn sm" onClick={() => update((s) => ({ ...s, restEnd: Math.max(Date.now() + 1000, (s.restEnd ?? 0) - 15000) }))}>−15</button>
           <button className="btn sm" onClick={() => update((s) => ({ ...s, restEnd: (s.restEnd ?? Date.now()) + 15000, restTotal: (s.restTotal ?? 0) + 15 }))}>+15</button>

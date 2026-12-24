@@ -45,24 +45,17 @@ export default function ExerciseDetail() {
       <TopBar title={L('Fiche exercice', 'Exercise')} right={isMine ? <button className="icon-btn" aria-label={L('Modifier', 'Edit')} onClick={() => setEditing(true)}><Icon name="edit" size={18} /></button> : undefined} />
       <Demo ex={ex} label={exName(ex, lang)} />
       <div>
-        <h1 className="display" style={{ fontSize: 26, lineHeight: 1.15 }}>{exName(ex, lang)}</h1>
+        <h1 className="title-xl">{exName(ex, lang)}</h1>
         {!ex.custom && <p className="small muted" style={{ marginTop: 4 }}>{lang === 'en' ? ex.fr : ex.en}</p>}
-        <div className="row wrap" style={{ gap: 6, marginTop: 10 }}>
-          {ex.p.map((m) => <span key={m} className="tag accent">{tx(MUSCLES[m])}</span>)}
-          {ex.s.map((m) => <span key={m} className="tag">{tx(MUSCLES[m])}</span>)}
-          <span className="tag">{tx(EQUIPMENT[ex.eq] ?? ex.eq)}</span>
-          <span className="tag">{tx(LEVELS[ex.lvl] ?? LEVELS[1])}</span>
-          <span className="tag">{tx(CATEGORIES[ex.cat] ?? ex.cat)}</span>
-        </div>
+        <p className="small muted" style={{ marginTop: 4 }}>{tx(EQUIPMENT[ex.eq] ?? ex.eq)}, {tx(LEVELS[ex.lvl] ?? LEVELS[1]).toLowerCase()}, {tx(CATEGORIES[ex.cat] ?? ex.cat).toLowerCase()}</p>
       </div>
 
-      <section className="card row" aria-label={L('Muscles travaillés', 'Muscles worked')}>
-        <MuscleMap p={ex.p} s={ex.s} size={92} view="avant" cardio={ex.mode === 'cardio'} />
-        <MuscleMap p={ex.p} s={ex.s} size={92} view="dos" cardio={ex.mode === 'cardio'} />
-        <div className="col" style={{ gap: 8 }}>
-          <span className="small" style={{ fontWeight: 600 }}>{L('Muscles travaillés', 'Muscles worked')}</span>
-          <span className="row xs soft" style={{ gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--accent)' }} />{L('Principal', 'Primary')}</span>
-          <span className="row xs soft" style={{ gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--accent)', opacity: 0.45 }} />{L('Secondaire', 'Secondary')}</span>
+      <section className="row" style={{ gap: 4 }} aria-label={L('Muscles travaillés', 'Muscles worked')}>
+        <MuscleMap p={ex.p} s={ex.s} size={104} view="avant" cardio={ex.mode === 'cardio'} full bg="transparent" />
+        <MuscleMap p={ex.p} s={ex.s} size={104} view="dos" cardio={ex.mode === 'cardio'} full bg="transparent" />
+        <div className="col grow" style={{ gap: 8, paddingLeft: 8 }}>
+          {ex.p.length > 0 && <p className="small"><b className="accent">{ex.p.map((m) => tx(MUSCLES[m])).join(', ')}</b></p>}
+          {ex.s.length > 0 && <p className="small muted">{L('Aide aussi : ', 'Also works: ')}{ex.s.map((m) => tx(MUSCLES[m]).toLowerCase()).join(', ')}</p>}
         </div>
       </section>
 
@@ -74,10 +67,10 @@ export default function ExerciseDetail() {
       {(best.set || history.length > 0) && (
         <section className="col">
           <h2 className="h2">{L('Mes performances', 'My performance')}</h2>
-          <div className="grid3">
-            <div className="card stat"><div className="v">{best.e1rm ? fmtNum(best.e1rm, lang, 0) : '—'}</div><div className="l">{L('1RM estimé (kg)', 'Est. 1RM (kg)')}</div></div>
-            <div className="card stat"><div className="v">{best.set ? `${fmtNum(best.set.kg!, lang)}×${best.set.reps}` : '—'}</div><div className="l">{L('meilleure série', 'best set')}</div></div>
-            <div className="card stat"><div className="v">{maxKg ? fmtNum(maxKg, lang) : history.length}</div><div className="l">{maxKg ? L('kg max', 'max kg') : L('séances', 'sessions')}</div></div>
+          <div className="stats">
+            <div className="stat"><div className="v">{best.e1rm ? fmtNum(best.e1rm, lang, 0) : '—'}</div><div className="l">{L('1RM estimé (kg)', 'Est. 1RM (kg)')}</div></div>
+            <div className="stat"><div className="v">{best.set ? `${fmtNum(best.set.kg!, lang)}×${best.set.reps}` : '—'}</div><div className="l">{L('meilleure série', 'best set')}</div></div>
+            <div className="stat"><div className="v">{maxKg ? fmtNum(maxKg, lang) : history.length}</div><div className="l">{maxKg ? L('kg max', 'max kg') : L('séances', 'sessions')}</div></div>
           </div>
           {series.length >= 2 && (
             <div className="card">
@@ -97,10 +90,10 @@ export default function ExerciseDetail() {
       )}
 
       {steps.length > 0 && (
-        <section className="card col">
+        <section className="col">
           <div className="row between">
-            <h2 className="h3">{L('Exécution', 'How to')}</h2>
-            {stepsAreEn && <a className="xs accent" style={{ fontWeight: 600 }} target="_blank" rel="noreferrer"
+            <h2 className="h2">{L('Exécution', 'How to')}</h2>
+            {stepsAreEn && <a className="btn text tap" target="_blank" rel="noreferrer"
               href={`https://translate.google.com/?sl=en&tl=fr&op=translate&text=${encodeURIComponent(steps.join('\n'))}`}>{L('Traduire', 'Translate')}</a>}
           </div>
           {stepsAreEn && <p className="xs muted">{L('Consignes de la base libre, en anglais.', 'Instructions from the open database.')}</p>}
@@ -112,7 +105,7 @@ export default function ExerciseDetail() {
         <section className="col">
           <h2 className="h2">{L('Alternatives', 'Alternatives')}</h2>
           <p className="xs muted" style={{ marginTop: -6 }}>{L('Si la machine est prise : même muscle, même mouvement.', 'If the machine is taken: same muscle, same movement.')}</p>
-          <div className="list">{alts.map((a) => <ExerciseRow key={a.id} ex={a} onClick={() => nav(`/exercice/${a.id}`)} right={<span className="tag">{tx(EQUIPMENT[a.eq] ?? a.eq)}</span>} />)}</div>
+          <div className="list">{alts.map((a) => <ExerciseRow key={a.id} ex={a} onClick={() => nav(`/exercice/${a.id}`)} />)}</div>
         </section>
       )}
 

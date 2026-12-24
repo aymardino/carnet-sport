@@ -23,20 +23,20 @@ export default function Onboarding() {
     <main className="onb">
       <div className="col" style={{ alignItems: 'center', gap: 14, textAlign: 'center' }}>
         <Logo size={88} />
-        <h1 className="display" style={{ fontSize: 40, letterSpacing: 6 }}>FORGE</h1>
-        <p className="soft">{L('Forge ton corps, séance après séance.', 'Forge your body, one session at a time.')}</p>
+        <h1 className="display" style={{ fontSize: 44, letterSpacing: '.06em', lineHeight: 1 }}>FORGE</h1>
+        <p className="soft">{L('Tes séances, tes charges et tes repas, sur ton téléphone.', 'Your workouts, weights and meals, on your phone.')}</p>
       </div>
       <div className="seg" aria-label={L('Langue', 'Language')}>
         <button className={lang === 'fr' ? 'on' : ''} onClick={() => set({ lang: 'fr' })}>Français</button>
         <button className={lang === 'en' ? 'on' : ''} onClick={() => set({ lang: 'en' })}>English</button>
       </div>
-      <label className="field"><span>{L('TON PRÉNOM', 'YOUR FIRST NAME')}</span>
-        <input className="input" style={{ height: 54, fontSize: 18 }} value={name} onChange={(e) => setName(e.target.value)}
+      <label className="field"><span>{L('Ton prénom', 'Your first name')}</span>
+        <input className="input" style={{ minHeight: 54, fontSize: 18 }} value={name} onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && save()} autoComplete="given-name" placeholder={L('Ex. : Aymard', 'E.g. Alex')} /></label>
-      <button className="btn primary lg block" onClick={save}>{L('C\'est parti', 'Let\'s go')}<Icon name="next" size={18} /></button>
+      <button className="btn primary lg block" onClick={save}>{L('Commencer', 'Start')}</button>
       <p className="xs muted" style={{ textAlign: 'center' }}>{L('Pas de compte à créer : ton prénom et tes données restent sur ce téléphone.', 'No account needed: your name and data stay on this phone.')}</p>
 
-      <div className="card col">
+      <div className="col" style={{ borderTop: '1px solid var(--line)', paddingTop: 20 }}>
         <p className="small" style={{ fontWeight: 600 }}>{L('Tu as déjà utilisé Forge sur un autre téléphone ?', 'Used Forge on another phone?')}</p>
         {driveConfigured() && (
           <button className="btn" disabled={busy} onClick={async () => {

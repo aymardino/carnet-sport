@@ -2,11 +2,11 @@ import type {
   ActiveProgram, EntryLog, Exercise, Lang, PhaseKind, Program, Session, SetLog, Settings, Template, TemplateItem, Txt
 } from '../types';
 import { getEx, getTemplate } from './exercises';
-import { tx } from './i18n';
+import { nb, tx } from './i18n';
 import { addDays, daysBetween, mondayOf, parseIso, weekday } from './dates';
 import { uid } from './store';
 
-const L = (lang: Lang, fr: string, en: string) => (lang === 'en' ? en : fr);
+const L = (lang: Lang, fr: string, en: string) => (lang === 'en' ? en : nb(fr));
 const kgStr = (n: number, lang: Lang) => n.toLocaleString(lang === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 2 });
 
 /* ---------- Saisie rapide « 80 x 6, 77,5x5 » ---------- */
@@ -210,7 +210,7 @@ export function suggest(item: TemplateItem, ex: Exercise, last: EntryLog | undef
   }
   if (time) {
     return allTop
-      ? { sets, reps: Array(sets).fill(item.max + 5), kind: 'up', kg: top || undefined, text: L(lang, `Objectif atteint ! Tiens 5 s de plus par série.`, `Target hit! Hold 5 s longer per set.`) }
+      ? { sets, reps: Array(sets).fill(item.max + 5), kind: 'up', kg: top || undefined, text: L(lang, `Objectif atteint : tiens 5 s de plus par série.`, `Target hit: hold 5 s longer per set.`) }
       : { sets, reps: prevReps.map((v) => Math.min(item.max, v + 5)), kind: 'more', kg: top || undefined, text: L(lang, `Vise ${range} s sur chaque série.`, `Aim for ${range} s on every set.`) };
   }
   if (!top) {
@@ -223,8 +223,8 @@ export function suggest(item: TemplateItem, ex: Exercise, last: EntryLog | undef
     const kg = top + inc;
     return {
       sets, kg, reps: Array(sets).fill(item.min), kind: 'up',
-      text: L(lang, `Toutes les séries à ${item.max} reps → passe à ${kgStr(kg, lang)} kg (+${kgStr(inc, lang)}) et vise ${item.min}+ reps.`,
-        `All sets at ${item.max} reps → go to ${kgStr(kg, 'en')} kg (+${kgStr(inc, 'en')}) and aim for ${item.min}+ reps.`)
+      text: L(lang, `${item.max} reps sur toutes les séries : passe à ${kgStr(kg, lang)} kg (+${kgStr(inc, lang)}) et vise au moins ${item.min} reps.`,
+        `${item.max} reps on every set: go to ${kgStr(kg, 'en')} kg (+${kgStr(inc, 'en')}) and aim for at least ${item.min} reps.`)
     };
   }
   const below = topSets.some((s) => (s.reps ?? 0) < item.min);
@@ -237,12 +237,15 @@ export function suggest(item: TemplateItem, ex: Exercise, last: EntryLog | undef
 }
 
 /* ---------- Conseil du coach du jour ---------- */
+/** Nom d'une séance enregistrée (les anciennes ont un tiret long). */
+export const sessionName = (s: { name: string }) => s.name.replace(' — ', ' · ');
+
 export interface Tip { kind: 'up' | 'more' | 'deload' | 'first' | 'rest'; text: string; ex?: string }
 
 export function coachTip(t: Template | undefined, sessions: Session[], st: Settings, lang: Lang, deload: boolean, rest: boolean): Tip {
-  if (rest) return { kind: 'rest', text: L(lang, 'Jour de repos : marche 30 min, bois de l\'eau et dors bien. C\'est là que le muscle se construit.', 'Rest day: walk 30 min, drink water and sleep well. That\'s when muscle gets built.') };
+  if (rest) return { kind: 'rest', text: L(lang, 'Jour de repos. 30 minutes de marche suffisent : le muscle se construit au repos.', 'Rest day. A 30-minute walk is enough: muscle is built at rest.') };
   if (!t) return { kind: 'first', text: L(lang, 'Choisis un programme : je te dirai quoi soulever à chaque séance.', 'Pick a program: I\'ll tell you what to lift every session.') };
-  if (deload) return { kind: 'deload', text: L(lang, 'Semaine de décharge : moitié moins de séries, charges −10 %. On recharge les batteries.', 'Deload week: half the sets, weights −10%. Time to recharge.') };
+  if (deload) return { kind: 'deload', text: L(lang, 'Semaine de décharge : moitié moins de séries, charges −10 %.', 'Deload week: half the sets, weights −10%.') };
   let more: Tip | null = null;
   let any = false;
   for (const item of t.items) {
@@ -263,7 +266,7 @@ export function coachTip(t: Template | undefined, sessions: Session[], st: Setti
   }
   if (more) return more;
   if (!any) return { kind: 'first', text: L(lang, 'Première fois sur cette séance : note bien tes charges, je te dirai quoi faire la prochaine fois.', 'First time on this session: log your weights and I\'ll tell you what to do next time.') };
-  return { kind: 'more', text: L(lang, 'Mêmes charges que la dernière fois : concentre-toi sur une exécution parfaite.', 'Same weights as last time: focus on perfect form.') };
+  return { kind: 'more', text: L(lang, 'Mêmes charges que la dernière fois : soigne l\'exécution.', 'Same weights as last time: focus on form.') };
 }
 
 /** Semaines d'affilée avec au moins une séance (la semaine en cours ne casse pas la série). */

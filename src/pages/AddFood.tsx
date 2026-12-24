@@ -18,8 +18,7 @@ function FoodRow({ f, onClick }: { f: Food; onClick: () => void }) {
   const { L, lang, tx } = useL();
   return (
     <button className="card link" style={{ border: 0, textAlign: 'left', width: '100%', padding: 10 }} onClick={onClick}>
-      {f.img ? <img src={f.img} alt="" loading="lazy" style={{ width: 44, height: 44, objectFit: 'contain', borderRadius: 10, background: '#fff', flex: 'none' }} />
-        : <span className="icon-btn sm" style={{ background: 'var(--card2)', color: f.source === 'perso' ? 'var(--cyan)' : 'var(--accent)' }}><Icon name={f.source === 'off' ? 'barcode' : 'apple'} size={18} /></span>}
+      {f.img ? <img src={f.img} alt="" loading="lazy" style={{ width: 44, height: 44, objectFit: 'contain', borderRadius: 'var(--r-thumb)', background: '#fff', flex: 'none' }} /> : null}
       <div className="grow">
         <p className="small clamp2" style={{ fontWeight: 600 }}>{foodName(f, lang)}</p>
         <p className="xs muted ellipsis">{[f.brand, f.portion ? `${tx(f.portion.label)} = ${f.portion.g} g` : null, f.source === 'base' && !f.barcode ? L('valeur moyenne', 'average value') : null].filter(Boolean).join(' · ')}</p>
@@ -130,12 +129,12 @@ export default function AddFood() {
       <TopBar title={L('Ajouter un aliment', 'Add food')} onBack={() => nav(`/nutrition?d=${date}`)} />
       <div className="chips">{MEALS.map((m) => <button key={m} className={`chip ${meal === m ? 'on' : ''}`} onClick={() => setMeal(m)}>{mealLabel(m, lang)}</button>)}</div>
       <div className="grid3">
-        <button className="card col tight" style={{ border: 0, alignItems: 'center' }} onClick={() => setScan(true)}><Icon name="barcode" className="accent" /><span className="small" style={{ fontWeight: 600 }}>{L('Scanner', 'Scan')}</span></button>
-        <button className="card col tight" style={{ border: 0, alignItems: 'center' }} disabled={analyzing} onClick={() => fileRef.current?.click()}><Icon name="camera" className="accent" /><span className="small" style={{ fontWeight: 600 }}>{analyzing ? L('Analyse…', 'Analysing…') : L('Photo IA', 'AI photo')}</span></button>
-        <button className="card col tight" style={{ border: 0, alignItems: 'center' }} onClick={() => setQuick(true)}><Icon name="bolt" className="accent" /><span className="small" style={{ fontWeight: 600 }}>{L('Saisie rapide', 'Quick add')}</span></button>
+        <button className="btn sm" onClick={() => setScan(true)}>{L('Scanner', 'Scan')}</button>
+        <button className="btn sm" disabled={analyzing} onClick={() => fileRef.current?.click()}>{analyzing ? L('Analyse…', 'Analysing…') : L('Photo IA', 'AI photo')}</button>
+        <button className="btn sm" onClick={() => setQuick(true)}>{L('Saisie rapide', 'Quick add')}</button>
       </div>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onPhoto(f); }} />
-      {analyzing && <div className="banner info small"><Icon name="sparkle" />{L('Claude analyse ton assiette… (10 à 20 s)', 'Claude is analysing your plate… (10–20 s)')}</div>}
+      {analyzing && <div className="banner info small">{L('Analyse de ton assiette, 10 à 20 secondes.', 'Analysing your plate, 10 to 20 seconds.')}</div>}
 
       <div className="search">
         <Icon name="search" size={18} />
@@ -146,12 +145,11 @@ export default function AddFood() {
         <div className="list">
           {local.map((f) => <FoodRow key={f.id} f={f} onClick={() => setPicked(f)} />)}
           {searched !== q.trim() && q.trim().length >= 2 && !searching && (
-            <button className="card link" style={{ border: '1.5px dashed var(--line2)', background: 'transparent', padding: 12, width: '100%', textAlign: 'left' }} onClick={() => void searchOnline()}>
-              <span className="icon-btn sm" style={{ background: 'var(--card2)', color: 'var(--accent)' }}><Icon name="search" size={16} /></span>
+            <button className="card link" style={{ border: 0, width: '100%', textAlign: 'left' }} onClick={() => void searchOnline()}>
               <span className="grow small"><b>{L(`Chercher « ${q.trim()} » dans les produits du commerce`, `Search “${q.trim()}” in packaged products`)}</b><br /><span className="xs muted">{L('Marques et supermarchés, via Open Food Facts', 'Brands and supermarkets, via Open Food Facts')}</span></span>
             </button>
           )}
-          {(searching || online.length > 0 || offErr) && <p className="tiny muted" style={{ marginTop: 6 }}>{L('Produits du commerce (Open Food Facts)', 'Packaged products (Open Food Facts)')}{searching ? ' …' : ''}</p>}
+          {(searching || online.length > 0 || offErr) && <p className="small" style={{ fontWeight: 600 }}>{L('Produits du commerce (Open Food Facts)', 'Packaged products (Open Food Facts)')}{searching ? ' …' : ''}</p>}
           {online.filter((f) => !local.some((x) => x.id === f.id)).map((f) => <FoodRow key={f.id} f={f} onClick={() => setPicked(f)} />)}
           {offErr === 'busy' && <p className="xs muted">{L('Open Food Facts est saturé ou limite les recherches : réessaie dans une minute, ou scanne le code-barres (toujours disponible).', 'Open Food Facts is busy or rate-limiting searches: try again in a minute, or scan the barcode (always available).')}</p>}
           {offErr === 'off' && <p className="xs muted">{L('Recherche en ligne indisponible pour le moment. Le scan du code-barres et les aliments de base restent disponibles.', 'Online search is unavailable right now. Barcode scanning and basic foods still work.')}</p>}
@@ -167,15 +165,15 @@ export default function AddFood() {
             ))}
           </div>
           {tab === 'recents' && (
-            <div className="list">
+            <><p className="small muted">{recents.length ? '' : L('Les aliments les plus courants, en attendant les tiens.', 'The most common foods, until yours show up.')}</p>
+            <div className="list" style={recents.length ? { marginTop: -20 } : undefined}>
               {recents.map((f) => <FoodRow key={f.id} f={f} onClick={() => setPicked(f)} />)}
               {!recents.length && (
                 <>
-                  <p className="xs muted">{L('Tes aliments récents apparaîtront ici. Pour commencer, les plus courants :', 'Your recent foods will show here. To start, the most common:')}</p>
                   {POPULAR.map((id) => BASE_FOODS.find((f) => f.id === id)).filter((f): f is Food => !!f).map((f) => <FoodRow key={f.id} f={f} onClick={() => setPicked(f)} />)}
                 </>
               )}
-            </div>
+            </div></>
           )}
           {tab === 'favoris' && (
             <div className="list">
@@ -251,15 +249,15 @@ function CreateFood({ init, onClose, onCreated }: { init: { name?: string; barco
     <Sheet onClose={onClose}>
       <h2 className="h2">{L('Créer un aliment', 'Create a food')}</h2>
       <p className="xs muted">{L('Recopie l\'étiquette (valeurs pour 100 g). Il sera gardé sur ton téléphone' + (init.barcode ? ' et reconnu au prochain scan.' : '.'), 'Copy the label (values per 100 g). It stays on your phone' + (init.barcode ? ' and is recognised next time you scan it.' : '.'))}</p>
-      <label className="field"><span>{L('NOM', 'NAME')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Fromage blanc vanille', 'E.g. Vanilla quark')} /></label>
-      <label className="field"><span>{L('MARQUE (FACULTATIF)', 'BRAND (OPTIONAL)')}</span><input className="input" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder={L('Ex. : Milbona (Lidl)', 'E.g. Milbona (Lidl)')} /></label>
+      <label className="field"><span>{L('Nom', 'Name')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Fromage blanc vanille', 'E.g. Vanilla quark')} /></label>
+      <label className="field"><span>{L('Marque (facultatif)', 'Brand (optional)')}</span><input className="input" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder={L('Ex. : Milbona (Lidl)', 'E.g. Milbona (Lidl)')} /></label>
       <div className="grid2">
-        <label className="field"><span>{L('KCAL / 100 G', 'KCAL / 100 G')}</span><NumInput className="input" inputMode="decimal" value={kcal} onValue={setKcal} placeholder={est ? String(est) : ''} /></label>
-        <label className="field"><span>{L('PROTÉINES (G)', 'PROTEIN (G)')}</span><NumInput className="input" inputMode="decimal" value={p} onValue={setP} /></label>
-        <label className="field"><span>{L('GLUCIDES (G)', 'CARBS (G)')}</span><NumInput className="input" inputMode="decimal" value={c} onValue={setC} /></label>
-        <label className="field"><span>{L('LIPIDES (G)', 'FAT (G)')}</span><NumInput className="input" inputMode="decimal" value={f} onValue={setF} /></label>
-        <label className="field"><span>{L('1 PORTION (G)', '1 SERVING (G)')}</span><NumInput className="input" inputMode="decimal" value={portion} onValue={setPortion} placeholder={L('facultatif', 'optional')} /></label>
-        <label className="field"><span>{L('CODE-BARRES', 'BARCODE')}</span><input className="input" inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value.replace(/\D/g, ''))} placeholder={L('facultatif', 'optional')} /></label>
+        <label className="field"><span>{L('Kcal / 100 g', 'Kcal / 100 g')}</span><NumInput className="input" inputMode="decimal" value={kcal} onValue={setKcal} placeholder={est ? String(est) : ''} /></label>
+        <label className="field"><span>{L('Protéines (g)', 'Protein (g)')}</span><NumInput className="input" inputMode="decimal" value={p} onValue={setP} /></label>
+        <label className="field"><span>{L('Glucides (g)', 'Carbs (g)')}</span><NumInput className="input" inputMode="decimal" value={c} onValue={setC} /></label>
+        <label className="field"><span>{L('Lipides (g)', 'Fat (g)')}</span><NumInput className="input" inputMode="decimal" value={f} onValue={setF} /></label>
+        <label className="field"><span>{L('1 portion (g)', '1 serving (g)')}</span><NumInput className="input" inputMode="decimal" value={portion} onValue={setPortion} placeholder={L('facultatif', 'optional')} /></label>
+        <label className="field"><span>{L('Code-barres', 'Barcode')}</span><input className="input" inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value.replace(/\D/g, ''))} placeholder={L('facultatif', 'optional')} /></label>
       </div>
       <button className="btn primary lg block" onClick={save}>{L('Créer et ajouter', 'Create and add')}</button>
     </Sheet>
@@ -286,12 +284,12 @@ function QuickAdd({ date, meal, onClose, onSaved }: { date: string; meal: MealKe
   return (
     <Sheet onClose={onClose}>
       <h2 className="h2">{L('Saisie rapide', 'Quick add')}</h2>
-      <label className="field"><span>{L('NOM (FACULTATIF)', 'NAME (OPTIONAL)')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Mafé de maman', 'E.g. Mum\'s stew')} /></label>
+      <label className="field"><span>{L('Nom (facultatif)', 'Name (optional)')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex. : Mafé de maman', 'E.g. Mum\'s stew')} /></label>
       <div className="grid2">
-        <label className="field"><span>KCAL</span><NumInput className="input" inputMode="numeric" value={kcal} onValue={setKcal} placeholder={p || c || f ? String(Math.round((p ?? 0) * 4 + (c ?? 0) * 4 + (f ?? 0) * 9)) : ''} /></label>
-        <label className="field"><span>{L('PROTÉINES (G)', 'PROTEIN (G)')}</span><NumInput className="input" inputMode="decimal" value={p} onValue={setP} /></label>
-        <label className="field"><span>{L('GLUCIDES (G)', 'CARBS (G)')}</span><NumInput className="input" inputMode="decimal" value={c} onValue={setC} /></label>
-        <label className="field"><span>{L('LIPIDES (G)', 'FAT (G)')}</span><NumInput className="input" inputMode="decimal" value={f} onValue={setF} /></label>
+        <label className="field"><span>Kcal</span><NumInput className="input" inputMode="numeric" value={kcal} onValue={setKcal} placeholder={p || c || f ? String(Math.round((p ?? 0) * 4 + (c ?? 0) * 4 + (f ?? 0) * 9)) : ''} /></label>
+        <label className="field"><span>{L('Protéines (g)', 'Protein (g)')}</span><NumInput className="input" inputMode="decimal" value={p} onValue={setP} /></label>
+        <label className="field"><span>{L('Glucides (g)', 'Carbs (g)')}</span><NumInput className="input" inputMode="decimal" value={c} onValue={setC} /></label>
+        <label className="field"><span>{L('Lipides (g)', 'Fat (g)')}</span><NumInput className="input" inputMode="decimal" value={f} onValue={setF} /></label>
       </div>
       <p className="xs muted">{L('Avec un nom, l\'aliment est gardé dans tes récents (pour 1 portion).', 'With a name, it\'s kept in your recents (as 1 serving).')}</p>
       <button className="btn primary lg block" onClick={save}>{L('Ajouter', 'Add')}</button>

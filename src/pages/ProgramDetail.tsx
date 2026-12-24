@@ -9,7 +9,7 @@ import { GOALS, LEVELS, PLACES, WEEKDAYS } from '../lib/labels';
 import { addDays, fmtDay, fmtShort, isoDate, mondayOf } from '../lib/dates';
 import { phaseAt, phaseWeeks, planFor } from '../lib/training';
 import { useStartWorkout } from '../lib/useStart';
-import { Icon, Ring, Sheet, TopBar, toast } from '../components/ui';
+import { Icon, Sheet, TopBar, toast } from '../components/ui';
 import { MuscleMap, Thumb } from '../components/Media';
 
 /** Copie un programme prédéfini (et ses séances) dans « mes programmes » pour le personnaliser. */
@@ -51,6 +51,13 @@ export default function ProgramDetail() {
   const isActive = activeProgram?.id === p.id;
   const phase = phaseAt(p, activeProgram, new Date(), lang);
   const weeks = p.cycle ? phaseWeeks(p, activeProgram, lang) : [];
+  // semaines qui se suivent avec le même nom : une seule ligne
+  const blocks: { label: string; weeks: Date[] }[] = [];
+  for (const w of weeks) {
+    const label = w.kind === 'decharge' ? L('Décharge', 'Deload') : w.kind === 'pause' ? L('Pause', 'Break') : w.label;
+    const prev = blocks[blocks.length - 1];
+    if (prev?.label === label) prev.weeks.push(w.start); else blocks.push({ label, weeks: [w.start] });
+  }
   const nowMonday = mondayOf(new Date()).getTime();
   const plan = planFor(p, sessions, new Date());
   const mine = sessions.filter((s) => s.programId === p.id);
@@ -70,26 +77,22 @@ export default function ProgramDetail() {
         }}><Icon name="trash" size={18} /></button> : undefined
       } />
 
-      <section className="card row" style={{ padding: 16, alignItems: 'center' }}>
-        <div className="grow col" style={{ gap: 6 }}>
-          <div className="row" style={{ gap: 6 }}>
-            {isActive && <span className="tag accent">{L('ACTIF', 'ACTIVE')}</span>}
-            {p.ai && <span className="tag cyan">{L('IA', 'AI')}</span>}
-            <span className="tag">{tx(GOALS[p.goal])}</span>
-          </div>
-          <h1 className="display" style={{ fontSize: 24, lineHeight: 1.12 }}>{tx(p.name)}</h1>
-          <p className="small muted">{tx(PLACES[p.place])} · {tx(LEVELS[p.level])} · {p.perWeek} {L('séances / semaine', 'sessions / week')}{weeks.length ? ` · ${weeks.length} ${L('semaines', 'weeks')}` : ''}</p>
+      <section className="row" style={{ gap: 14 }}>
+        <div className="grow">
+          <h1 className="title-xl">{tx(p.name)}</h1>
+          <p className="small muted" style={{ marginTop: 6 }}>{isActive && <b className="accent">{L('En cours. ', 'Current. ')}</b>}{p.ai ? L('Composé par le coach IA. ', 'Built by the AI coach. ') : ''}{tx(GOALS[p.goal])}, {tx(LEVELS[p.level]).toLowerCase()}, {tx(PLACES[p.place]).toLowerCase()}. {p.perWeek} {L('séances par semaine', 'sessions a week')}{weeks.length ? L(` pendant ${weeks.length} semaines`, ` for ${weeks.length} weeks`) : ''}.</p>
         </div>
-        <MuscleMap p={[...allMuscles]} s={[]} size={96} />
+        <MuscleMap p={[...allMuscles]} s={[]} size={104} full bg="transparent" />
       </section>
 
       <p className="soft">{tx(p.desc)}</p>
 
-      <div className="grid3">
-        <div className="card stat"><div className="v">{phase ? `${Math.min(phase.week, phase.total)}/${phase.total}` : '—'}</div><div className="l">{L('semaine', 'week')}</div></div>
-        <div className="card stat"><div className="v">{mine.length}</div><div className="l">{L('séances faites', 'sessions done')}</div></div>
-        <div className="card stat"><div className="v">{p.days.length}</div><div className="l">{L('séances différentes', 'different sessions')}</div></div>
-      </div>
+      {isActive && (
+        <div className="stats">
+          {phase && <div className="stat"><div className="v">{Math.min(phase.week, phase.total)}<span className="muted"> / {phase.total}</span></div><div className="l">{L('semaine en cours', 'current week')}</div></div>}
+          <div className="stat"><div className="v">{mine.length}</div><div className="l">{L('séances faites', 'sessions done')}</div></div>
+        </div>
+      )}
 
       {isActive ? (
         <div className="row">
@@ -110,18 +113,20 @@ export default function ProgramDetail() {
       {weeks.length > 0 && (
         <section className="col">
           <h2 className="h2">{L('Calendrier des phases', 'Phase calendar')}</h2>
-          <div className="phase-grid">
-            {weeks.map((w, i) => {
-              const t = w.start.getTime();
-              const now = isActive && t === nowMonday;
+          <ol className="phases">
+            {blocks.map((b, i) => {
+              const end = addDays(b.weeks[b.weeks.length - 1], 6);
+              const now = isActive && b.weeks.some((d) => d.getTime() === nowMonday);
+              const past = isActive && end.getTime() < nowMonday;
               return (
-                <div key={i} className={`phase-cell ${w.kind} ${now ? 'now' : ''} ${isActive && t < nowMonday ? 'past' : ''}`} title={w.label}>
-                  <div>{fmtShort(w.start, lang)}</div>
-                  <div className="ellipsis" style={{ fontWeight: 600, marginTop: 2 }}>{w.kind === 'decharge' ? L('Décharge', 'Deload') : w.kind === 'pause' ? L('Pause', 'Break') : w.label}</div>
-                </div>
+                <li key={i} className={now ? 'now' : past ? 'past' : ''}>
+                  <span className="name" style={{ fontWeight: 600 }}>{b.label}</span>
+                  <span className="small muted num">{fmtShort(b.weeks[0], lang)} {L('au', 'to')} {fmtShort(end, lang)}</span>
+                  <span className="weeks" aria-hidden="true">{b.weeks.map((d) => <i key={d.getTime()} className={!isActive ? '' : d.getTime() === nowMonday ? 'cur' : d.getTime() < nowMonday ? 'gone' : ''} />)}</span>
+                </li>
               );
             })}
-          </div>
+          </ol>
           <p className="xs muted">{L('En semaine de décharge, l\'appli divise les séries par deux et baisse les charges de 10 %.', 'During deload weeks the app halves the sets and lowers weights by 10%.')}</p>
         </section>
       )}
@@ -133,17 +138,14 @@ export default function ProgramDetail() {
             const t = getTemplate(d.templateId);
             if (!t) return null;
             const last = [...mine].reverse().find((s) => s.templateId === t.id);
-            const pct = last ? Math.round(100 * last.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0) / Math.max(1, last.entries.reduce((n, e) => n + e.sets.length, 0))) : null;
             const next = isActive && plan.template?.id === t.id;
             return (
-              <Link key={i} to={`/seance/${t.id}?p=${p.id}`} className={`card link ${next ? 'outline-accent' : ''}`} style={{ padding: 12 }}>
-                <Ring pct={pct ?? 0} label={pct == null ? '—' : `${pct}%`} />
-                <div className="grow">
-                  <p className="xs muted" style={{ fontWeight: 600 }}>{d.weekday ? tx(WEEKDAYS[d.weekday - 1]) : `${L('Jour', 'Day')} ${i + 1}`}{next ? L(' · prochaine', ' · next') : ''}</p>
-                  <p className="h3 clamp2" style={{ marginTop: 2 }}>{tx(t.name)}</p>
-                  <p className="xs muted" style={{ marginTop: 2 }}>{last ? `${L('Faite le', 'Done on')} ${fmtDay(last.start, lang)}` : `${t.items.length} ${L('exercices', 'exercises')} · ~${t.duration} min`}</p>
-                </div>
+              <Link key={i} to={`/seance/${t.id}?p=${p.id}`} className="card link">
                 {t.items[0] && <Thumb ex={getEx(t.items[0].ex)} size={52} />}
+                <div className="grow">
+                  <p className="h3 clamp2">{tx(t.name)}</p>
+                  <p className="small muted" style={{ marginTop: 2 }}>{next && <b className="accent">{L('Prochaine. ', 'Next. ')}</b>}{d.weekday ? tx(WEEKDAYS[d.weekday - 1]) : `${L('Jour', 'Day')} ${i + 1}`}, {last ? `${L('faite le', 'done on')} ${fmtDay(last.start, lang)}` : L(`environ ${t.duration} min`, `about ${t.duration} min`)}</p>
+                </div>
               </Link>
             );
           })}
@@ -151,8 +153,8 @@ export default function ProgramDetail() {
       </section>
 
       {p.tips && p.tips.length > 0 && (
-        <section className="card col">
-          <h2 className="h3">{L('Conseils', 'Tips')}</h2>
+        <section className="col">
+          <h2 className="h2">{L('Conseils', 'Tips')}</h2>
           <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }} className="small soft">
             {p.tips.map((tip, i) => <li key={i}>{tx(tip)}</li>)}
           </ul>
@@ -163,11 +165,11 @@ export default function ProgramDetail() {
         <Sheet onClose={() => setAskStart(false)}>
           <h2 className="h2">{L('Quand commences-tu ?', 'When do you start?')}</h2>
           <p className="small muted">{L('Choisis le lundi de ta première semaine : l\'appli calcule les phases et les décharges.', 'Pick the Monday of your first week: the app works out phases and deloads.')}</p>
-          <label className="field"><span>{L('DÉBUT', 'START')}</span>
+          <label className="field"><span>{L('Début', 'Start')}</span>
             <input className="input" type="date" value={startDate} onChange={(e) => e.target.value && setStartDate(isoDate(mondayOf(new Date(e.target.value + 'T12:00'))))} /></label>
           <div className="row">
             <button className="btn" style={{ flex: 1 }} onClick={() => setStartDate(isoDate(mondayOf(new Date())))}>{L('Cette semaine', 'This week')}</button>
-            <button className="btn primary" style={{ flex: 1 }} onClick={activate}>{L('C\'est parti', 'Let\'s go')}</button>
+            <button className="btn primary" style={{ flex: 1 }} onClick={activate}>{L('Activer', 'Activate')}</button>
           </div>
         </Sheet>
       )}

@@ -70,6 +70,10 @@ Pour ouvrir le coach IA à d'autres personnes sans partager ta clé, il faudra u
 
 ## Données d'exercices
 
+Règles de design : voir [DESIGN.md](DESIGN.md).
+
+Planches anatomiques : [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), licence MIT (texte dans `src/data/body.ts`).
+
 Photos et consignes en anglais : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense, voir `scripts/free-exercise-db.LICENSE`).
 Traductions françaises : `scripts/noms-fr.txt`. Pour régénérer `src/data/exercises.json` : `npm run data`.
 
