@@ -63,11 +63,56 @@ export function bestOf(sessions: Session[], exId: string) {
   return { e1rm: best, set: bestSet };
 }
 
+/** Un exercice comparé à la fois d'avant : la charge d'abord, puis les répétitions, puis le nombre de séries. */
+export function compareEntry(cur: EntryLog, prev: EntryLog, ex: Exercise, lang: Lang): { dir: 1 | 0 | -1; text: string } {
+  const a = doneSets(cur);
+  const b = doneSets(prev);
+  const out = (d: number, unit: string) => ({ dir: (d > 0 ? 1 : d < 0 ? -1 : 0) as 1 | 0 | -1, text: `${d > 0 ? '+' : '−'}${kgStr(Math.abs(d), lang)}\u00a0${unit}` });
+  const same = { dir: 0 as const, text: L(lang, 'pareil', 'same') };
+  const total = (x: SetLog[], k: 'reps' | 'sec' | 'km') => x.reduce((n, st) => n + (st[k] ?? 0), 0);
+  if (ex.mode === 'cardio') {
+    const km = Math.round((total(a, 'km') - total(b, 'km')) * 10) / 10;
+    const min = Math.round((total(a, 'sec') - total(b, 'sec')) / 60);
+    return km && total(b, 'km') ? out(km, 'km') : min ? out(min, 'min') : same;
+  }
+  const key = cur.target?.time || ex.mode === 'duree' ? 'sec' : 'reps';
+  const top = (x: SetLog[]) => Math.max(0, ...x.map((st) => st.kg ?? 0));
+  if (top(a) !== top(b)) return out(top(a) - top(b), 'kg');
+  // mêmes charges : on compare les séries une à une, à cette charge
+  const at = (x: SetLog[]) => x.filter((st) => (st.kg ?? 0) === top(a));
+  const n = Math.min(at(a).length, at(b).length);
+  const d = total(at(a).slice(0, n), key) - total(at(b).slice(0, n), key);
+  if (d) return out(d, key === 'sec' ? 's' : L(lang, 'rép.', Math.abs(d) > 1 ? 'reps' : 'rep'));
+  const more = at(a).length - at(b).length;
+  return more ? out(more, L(lang, Math.abs(more) > 1 ? 'séries' : 'série', Math.abs(more) > 1 ? 'sets' : 'set')) : same;
+}
+
 export function fmtSet(st: SetLog, ex: Exercise, lang: Lang, time?: boolean): string {
   if (ex.mode === 'cardio') return [st.sec ? `${Math.round(st.sec / 60)} min` : '', st.km ? `${kgStr(st.km, lang)} km` : ''].filter(Boolean).join(' · ') || '—';
   if (time || ex.mode === 'duree') return st.sec != null ? `${st.sec} s` : '—';
   if (st.kg) return `${kgStr(st.kg, lang)} × ${st.reps ?? '?'}`;
   return st.reps != null ? `${st.reps} ${L(lang, 'reps', 'reps')}` : '—';
+}
+
+/** Prochaine série à faire (exercice en cours, puis les suivants, puis ce qui reste), avec les valeurs proposées. */
+export function nextSet(s: Session, cur: number): { i: number; j: number; set: SetLog } | undefined {
+  const n = s.entries.length;
+  const from = Math.min(Math.max(0, cur), Math.max(0, n - 1));
+  for (let k = 0; k < n; k++) {
+    const i = (from + k) % n;
+    const e = s.entries[i];
+    const j = e.sets.findIndex((x) => !x.done);
+    if (j < 0) continue;
+    const st = e.sets[j];
+    const mode = getEx(e.ex).mode;
+    const plan = e.hint?.reps?.[j] ?? e.target?.max;
+    const set: SetLog = { ...st, kg: st.kg ?? e.hint?.kg };
+    if (mode === 'cardio') set.sec = st.sec ?? (plan ? plan * 60 : undefined);
+    else if (e.target?.time || mode === 'duree') set.sec = st.sec ?? plan;
+    else set.reps = st.reps ?? plan;
+    return { i, j, set };
+  }
+  return undefined;
 }
 
 /* ---------- Phases ---------- */

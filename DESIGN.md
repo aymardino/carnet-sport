@@ -76,8 +76,9 @@ Le style par défaut est **Sport** (noir et orange). Les trois autres apparences
 
 ## Colors
 
-- **Braise** (`--accent`) : l'action principale de l'écran, la série validée, la position actuelle. Texte noir dessus, jamais blanc.
+- **Braise** (`--accent`) : ce qu'on peut faire maintenant, c'est-à-dire l'action principale, la prochaine série à valider, l'onglet et la semaine en cours. Texte noir dessus, jamais blanc.
 - **Braise texte** (`--accent-text`) : la même couleur quand elle sert de texte sur le fond.
+- **Encre** (`--text`, `--muted`) : ce qui est fait ou choisi. Une séance faite est grisée avec une coche, jamais en braise.
 - **Valeur proposée** (`--dim`) : charges et reps suggérées, exemples dans les champs. Contraste d'au moins 4,5:1 sur toutes les surfaces.
 - **Retard** (`--orange`) : uniquement une séance à rattraper ou un dépassement.
 
@@ -104,12 +105,18 @@ Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes s�
 - **Hauteurs minimales, jamais fixes** : 44 px au moins pour tout ce qui se touche, et le texte peut passer à la ligne si Android l'agrandit.
 - **Panneaux** (`Sheet`, `useDialog`) : Échap ferme, le focus reste dedans puis revient d'où il vient, le titre sert de nom.
 - **Planche anatomique** (`MuscleMap`) : montre le muscle travaillé. Elle remplace les icônes génériques.
+- **Vignettes** : une séance montre ses muscles (`SessionMap`), un exercice ou un programme montre une photo.
+- **Écran de séance** : les séries en premier. La photo est une vignette, un appui ouvre le mouvement et les consignes. Pendant le repos, la barre du bas affiche le temps et la prochaine série dans la même taille, sans cacher le tableau.
+- **Bilan** : exercice par exercice, comparé à la dernière fois, puis la prochaine séance. Pas de pourcentage global.
+- **Réglages** : une page par sujet, avec la valeur actuelle sous chaque ligne.
 - **Photo de séance** : la photo d'abord, le texte dessous. Jamais de texte sur une photo.
 
 ## Do's and Don'ts
 
 - Faire : écrire le nom de l'action (« Passer aux exercices », « Activer »).
 - Faire : dire ce que l'appli a calculé, avec le chiffre.
+- Faire : afficher le même chiffre partout (le poids vient toujours de `lastWeight`).
+- Faire : écrire « charge max estimée », « effort sur 10 », pas « 1RM » ni « RPE ».
 - Ne pas faire : petit titre au-dessus d'un titre, étiquette en capitales, tiret long entre deux mots.
 - Ne pas faire : icône d'étincelles ou icône dans un carré coloré pour décorer une ligne.
 - Ne pas faire : anneau de progression, sauf les calories du jour.

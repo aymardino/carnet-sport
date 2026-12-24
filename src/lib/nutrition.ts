@@ -29,6 +29,25 @@ export function sum(logs: { m: Macros }[]): Macros {
 }
 export const foodName = (f: { fr: string; en?: string }, lang: Lang) => (lang === 'en' ? f.en ?? f.fr : f.fr);
 
+/** Pesées regroupées par semaine (lundi → dimanche), de la plus ancienne à la plus récente. */
+export function bodyWeeks(body: BodyEntry[]) {
+  const map = new Map<string, { kgs: number[]; waist?: number }>();
+  for (const b of body) {
+    const k = isoDate(mondayOf(parseIso(b.date)));
+    const w = map.get(k) ?? { kgs: [] };
+    if (b.kg) w.kgs.push(b.kg);
+    if (b.waist) w.waist = b.waist;
+    map.set(k, w);
+  }
+  return [...map.keys()].sort().map((k) => {
+    const w = map.get(k)!;
+    return { k, waist: w.waist, n: w.kgs.length, avg: w.kgs.length ? w.kgs.reduce((a, b) => a + b, 0) / w.kgs.length : null };
+  });
+}
+
+/** Le poids affiché partout : la moyenne de la dernière semaine pesée. */
+export const lastWeight = (body: BodyEntry[]) => bodyWeeks(body).filter((w) => w.avg != null).pop();
+
 /** Poids de référence : moyenne des pesées des 7 derniers jours, sinon la dernière, sinon celle du profil. */
 export function refWeight(n: NutriProfile, body: BodyEntry[], date = new Date()): number {
   const since = isoDate(addDays(date, -7));

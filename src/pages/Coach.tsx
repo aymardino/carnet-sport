@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Goal, Program, Template } from '../types';
 import { useStore } from '../lib/store';
-import { useL } from '../lib/i18n';
+import { useL, fmtNum } from '../lib/i18n';
+import { lastWeight } from '../lib/nutrition';
 import { exName, getEx, useAllExercises } from '../lib/exercises';
 import { aiErrorText, generateProgram, type CoachForm } from '../lib/ai';
 import { EQUIPMENT, GOALS, LEVELS, PLACES, WEEKDAYS } from '../lib/labels';
@@ -27,13 +28,18 @@ export default function Coach() {
   const saveProgram = useStore((s) => s.saveProgram);
   const setActive = useStore((s) => s.setActiveProgram);
   const pr = settings.profile;
+  // déjà donné dans Nutrition ou en se pesant : on ne le redemande pas
+  const nutri = useStore((s) => s.nutri);
+  const body = useStore((s) => s.body);
+  const weighed = Math.round((lastWeight(body)?.avg ?? 0) * 10) / 10;
   const [f, setF] = useState<CoachForm>({
-    sexe: pr.sexe ?? '', age: pr.age ?? 0, taille: pr.taille ?? 0, poids: pr.poids ?? 0, cible: settings.targetKg,
-    goal: 'masse', level: 2, perWeek: 4, duration: 60, place: 'salle', equipment: EQ_BY_PLACE.salle, focus: '', limits: '', cardio: false
+    sexe: pr.sexe || nutri?.sexe || '', age: nutri?.age || pr.age || 0, taille: nutri?.taille || pr.taille || 0, poids: weighed || nutri?.poids || pr.poids || 0, cible: settings.targetKg,
+    goal: nutri?.goal === 'seche' ? 'seche' : 'masse', level: 2, perWeek: 4, duration: 60, place: 'salle', equipment: EQ_BY_PLACE.salle, focus: '', limits: '', cardio: false
   });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ program: Program; templates: Template[] } | null>(null);
   const [err, setErr] = useState('');
+  const [editMe, setEditMe] = useState(!(f.sexe && f.age && f.taille && f.poids));
   const up = (p: Partial<CoachForm>) => setF((x) => ({ ...x, ...p }));
 
   const run = async () => {
@@ -102,20 +108,27 @@ export default function Coach() {
       <TopBar title={L('Coach IA', 'AI coach')} />
       <p className="soft">{L('Le coach compose un programme complet avec les exercices de l\'appli : phases, échauffements et progression. Réponds à ce qui te concerne, le reste est facultatif.', 'The coach builds a complete program from the app\'s exercises: phases, warm-ups and progression. Answer what applies to you, the rest is optional.')}</p>
       {!settings.apiKey && (
-        <div className="banner warn small"><Icon name="gear" size={20} /><span className="grow">{L('Il faut une clé API Anthropic.', 'An Anthropic API key is required.')}</span><Link to="/reglages" className="btn sm">{L('Réglages', 'Settings')}</Link></div>
+        <div className="banner warn small"><Icon name="gear" size={20} /><span className="grow">{L('Il faut une clé API Anthropic.', 'An Anthropic API key is required.')}</span><Link to="/reglages/coach" className="btn sm">{L('Réglages', 'Settings')}</Link></div>
       )}
 
       <div className="field"><span>{L('Objectif', 'Goal')}</span>
         <div className="chips wrap">{(Object.keys(GOALS) as Goal[]).map((g) => <button key={g} className={`chip ${f.goal === g ? 'on' : ''}`} onClick={() => up({ goal: g })}>{tx(GOALS[g])}</button>)}</div></div>
-      <div className="grid2">
-        <div className="field"><span>{L('Sexe', 'Sex')}</span>
-          <select className="input" value={f.sexe} onChange={(e) => up({ sexe: e.target.value as CoachForm['sexe'] })}>
-            <option value="">—</option><option value="homme">{L('Homme', 'Male')}</option><option value="femme">{L('Femme', 'Female')}</option>
-          </select></div>
-        <label className="field"><span>{L('Âge', 'Age')}</span><input className="input" inputMode="numeric" value={f.age || ''} onChange={(e) => up({ age: Number(e.target.value) || 0 })} /></label>
-        <label className="field"><span>{L('Taille (cm)', 'Height (cm)')}</span><input className="input" inputMode="numeric" value={f.taille || ''} onChange={(e) => up({ taille: Number(e.target.value) || 0 })} /></label>
-        <label className="field"><span>{L('Poids (kg)', 'Weight (kg)')}</span><NumInput className="input" inputMode="decimal" value={f.poids || undefined} onValue={(v) => up({ poids: v ?? 0 })} /></label>
-      </div>
+      {!editMe ? (
+        <div className="row between">
+          <p>{f.sexe === 'homme' ? L('Homme', 'Male') : L('Femme', 'Female')}, {f.age} {L('ans', 'years old')}, {f.taille} cm, {fmtNum(f.poids, lang)} kg</p>
+          <button className="btn text tap" onClick={() => setEditMe(true)}>{L('Modifier', 'Edit')}</button>
+        </div>
+      ) : (
+        <div className="grid2">
+          <div className="field"><span>{L('Sexe', 'Sex')}</span>
+            <select className="input" value={f.sexe} onChange={(e) => up({ sexe: e.target.value as CoachForm['sexe'] })}>
+              <option value="">—</option><option value="homme">{L('Homme', 'Male')}</option><option value="femme">{L('Femme', 'Female')}</option>
+            </select></div>
+          <label className="field"><span>{L('Âge', 'Age')}</span><input className="input" inputMode="numeric" value={f.age || ''} onChange={(e) => up({ age: Number(e.target.value) || 0 })} /></label>
+          <label className="field"><span>{L('Taille (cm)', 'Height (cm)')}</span><input className="input" inputMode="numeric" value={f.taille || ''} onChange={(e) => up({ taille: Number(e.target.value) || 0 })} /></label>
+          <label className="field"><span>{L('Poids (kg)', 'Weight (kg)')}</span><NumInput className="input" inputMode="decimal" value={f.poids || undefined} onValue={(v) => up({ poids: v ?? 0 })} /></label>
+        </div>
+      )}
       {(f.goal === 'seche' || f.goal === 'masse') && (
         <label className="field"><span>{L('Poids visé (kg, facultatif)', 'Target weight (kg, optional)')}</span><NumInput className="input" inputMode="decimal" value={f.cible} onValue={(v) => up({ cible: v })} /></label>
       )}

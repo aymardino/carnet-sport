@@ -3,10 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { uid, useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { exName, getEx } from '../lib/exercises';
-import { addDays, fmtDay, fmtShort, isoDate, mondayOf, parseIso, today } from '../lib/dates';
+import { addDays, fmtDay, fmtShort, parseIso, today } from '../lib/dates';
 import { bestOf, doneSets, sessionKm, sessionName, sessionVolume } from '../lib/training';
 import { Icon, LineChart, Sheet, toast } from '../components/ui';
-import { Thumb } from '../components/Media';
+import { SessionMap, Thumb } from '../components/Media';
+import { bodyWeeks } from '../lib/nutrition';
 
 function Body() {
   const { L, lang } = useL();
@@ -24,25 +25,14 @@ function Body() {
   const close = () => setParams({ tab: 'corps' }, { replace: true });
 
   const weeks = useMemo(() => {
-    const map = new Map<string, { kgs: number[]; waist?: number }>();
-    for (const b of body) {
-      const k = isoDate(mondayOf(parseIso(b.date)));
-      const w = map.get(k) ?? { kgs: [] };
-      if (b.kg) w.kgs.push(b.kg);
-      if (b.waist) w.waist = b.waist;
-      map.set(k, w);
-    }
-    const keys = [...map.keys()].sort();
     let prev: number | null = null;
-    return keys.map((k) => {
-      const w = map.get(k)!;
-      const avg = w.kgs.length ? w.kgs.reduce((a, b) => a + b, 0) / w.kgs.length : null;
+    return bodyWeeks(body).map(({ k, avg, waist, n }) => {
       const delta = avg != null && prev != null ? avg - prev : null;
       if (avg != null) prev = avg;
       const start = parseIso(k).getTime();
       const end = addDays(parseIso(k), 7).getTime();
       const ws = sessions.filter((s) => s.start >= start && s.start < end);
-      return { k, avg, delta, waist: w.waist, n: w.kgs.length, sessions: ws.length, cardio: ws.filter((s) => s.cardioMin || sessionKm(s) || s.entries.some((e) => getEx(e.ex).mode === 'cardio')).length };
+      return { k, avg, delta, waist, n, sessions: ws.length, cardio: ws.filter((s) => s.cardioMin || sessionKm(s) || s.entries.some((e) => getEx(e.ex).mode === 'cardio')).length };
     }).reverse();
   }, [body, sessions]);
 
@@ -66,7 +56,7 @@ function Body() {
     <>
       <div className="stats">
         <div className="stat"><div className="v">{current != null ? fmtNum(current, lang) : '—'}</div><div className="l">{L('kg (moy. semaine)', 'kg (weekly avg)')}</div></div>
-        <div className="stat"><div className="v" style={{ color: rate != null && rate < 0 ? 'var(--accent-text)' : undefined }}>{rate != null ? `${rate > 0 ? '+' : ''}${fmtNum(rate, lang, 2)}` : '—'}</div><div className="l">{L('kg / semaine', 'kg / week')}</div></div>
+        <div className="stat"><div className="v">{rate != null ? `${rate > 0 ? '+' : ''}${fmtNum(rate, lang, 2)}` : '—'}</div><div className="l">{L('kg / semaine', 'kg / week')}</div></div>
         <div className="stat"><div className="v">{target && current != null ? fmtNum(current - target, lang) : '—'}</div><div className="l">{target ? L(`kg avant ${fmtNum(target, lang)}`, `kg to ${fmtNum(target, 'en')}`) : L('objectif ?', 'goal?')}</div></div>
       </div>
       <div className="row">
@@ -99,7 +89,7 @@ function Body() {
                   <tr key={w.k} style={{ borderTop: '1px solid var(--line)', textAlign: 'right' }} className="num">
                     <td style={{ textAlign: 'left', padding: '10px 12px' }}>{fmtShort(parseIso(w.k), lang)}</td>
                     <td style={{ padding: 10, fontWeight: 600 }}>{w.avg != null ? fmtNum(w.avg, lang) : '—'}<span className="xs muted"> ({w.n})</span></td>
-                    <td style={{ padding: 10, color: w.delta != null && w.delta < 0 ? 'var(--accent-text)' : w.delta ? 'var(--orange)' : undefined }}>{w.delta != null ? `${w.delta > 0 ? '+' : ''}${fmtNum(w.delta, lang)}` : '—'}</td>
+                    <td style={{ padding: 10 }}>{w.delta != null ? `${w.delta > 0 ? '+' : ''}${fmtNum(w.delta, lang)}` : '—'}</td>
                     <td style={{ padding: 10 }}>{w.waist ? `${fmtNum(w.waist, lang)}` : '—'}</td>
                     <td style={{ padding: '10px 12px' }}>{w.sessions}{w.cardio ? ` + ${w.cardio} cardio` : ''}</td>
                   </tr>
@@ -165,7 +155,7 @@ function Perfs() {
               <p className="h3 clamp2">{exName(ex, lang)}</p>
               <p className="xs muted">{r.n} {L('séances', 'sessions')} · {L('dernière', 'last')} {fmtShort(r.t, lang)}</p>
             </div>
-            {r.best.set && <div style={{ textAlign: 'right' }}><p className="small" style={{ fontWeight: 700 }}>{fmtNum(r.best.set.kg!, lang)} × {r.best.set.reps}</p><p className="xs muted">1RM {fmtNum(r.best.e1rm, lang, 0)}</p></div>}
+            {r.best.set && <div style={{ textAlign: 'right' }}><p className="small" style={{ fontWeight: 700 }}>{fmtNum(r.best.set.kg!, lang)} kg × {r.best.set.reps}</p><p className="xs muted">{L('max estimé', 'est. max')} {fmtNum(r.best.e1rm, lang, 0)} kg</p></div>}
           </Link>
         );
       })}
@@ -194,7 +184,7 @@ function History() {
           <div className="list">
             {list.map((s) => (
               <Link key={s.id} to={`/bilan/${s.id}`} className="card link" style={{ padding: 8 }}>
-                {s.entries[0] ? <Thumb ex={getEx(s.entries[0].ex)} size={48} /> : <span className="thumb" style={{ width: 48, height: 48 }} />}
+                <SessionMap ids={s.entries.map((e) => e.ex)} size={48} />
                 <div className="grow"><p className="h3 ellipsis">{sessionName(s)}</p><p className="xs muted">{fmtDay(s.start, lang)} · {s.entries.length} {L('exercices', 'exercises')}</p></div>
                 <span className="small" style={{ fontWeight: 600 }}>{sessionVolume(s) ? `${fmtNum(sessionVolume(s) / 1000, lang)} t` : ''}</span>
               </Link>

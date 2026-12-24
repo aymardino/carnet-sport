@@ -3,11 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { Goal, Program, SessionType, Template } from '../types';
 import { useStore } from '../lib/store';
 import { useL } from '../lib/i18n';
-import { getEx, getTemplate, norm, programCover, usePrograms, useTemplates } from '../lib/exercises';
+import { getTemplate, norm, programCover, usePrograms, useTemplates } from '../lib/exercises';
 import { GOALS, LEVELS, PLACES, TYPES, WEEKDAYS } from '../lib/labels';
 import { Icon } from '../components/ui';
 import { dayPlan } from '../lib/training';
-import { Thumb } from '../components/Media';
+import { SessionMap, Thumb } from '../components/Media';
 
 function ProgramCard({ p, active }: { p: Program; active: boolean }) {
   const { L, tx } = useL();
@@ -17,7 +17,7 @@ function ProgramCard({ p, active }: { p: Program; active: boolean }) {
       {cover ? <Thumb ex={cover} size={64} /> : <span className="thumb" style={{ width: 64, height: 64 }} />}
       <div className="grow">
         <p className="h3 clamp2">{tx(p.name)}</p>
-        <p className="small muted" style={{ marginTop: 2 }}>{active && <b className="accent">{L('En cours. ', 'Current. ')}</b>}{p.ai ? L('Coach IA. ', 'AI coach. ') : ''}{tx(GOALS[p.goal])}, {tx(LEVELS[p.level]).toLowerCase()}, {p.perWeek} {L('séances par semaine', 'sessions a week')}{p.place !== 'salle' ? `, ${tx(PLACES[p.place]).toLowerCase()}` : ''}</p>
+        <p className="small muted" style={{ marginTop: 2 }}>{active && <b className="soft">{L('En cours. ', 'Current. ')}</b>}{p.ai ? L('Coach IA. ', 'AI coach. ') : ''}{tx(GOALS[p.goal])}, {tx(LEVELS[p.level]).toLowerCase()}, {p.perWeek} {L('séances par semaine', 'sessions a week')}{p.place !== 'salle' ? `, ${tx(PLACES[p.place]).toLowerCase()}` : ''}</p>
       </div>
       <Icon name="next" size={18} className="muted" />
     </Link>
@@ -26,14 +26,13 @@ function ProgramCard({ p, active }: { p: Program; active: boolean }) {
 
 export function TemplateCard({ t, right }: { t: Template; right?: React.ReactNode }) {
   const { L, tx } = useL();
-  const first = t.items[0];
   return (
     <div className="card link" style={{ padding: 8 }}>
       <Link to={`/seance/${t.id}`} className="row grow" style={{ gap: 12 }}>
-        {first ? <Thumb ex={getEx(first.ex)} size={60} /> : <span className="thumb" style={{ width: 60, height: 60 }} />}
+        <SessionMap ids={t.items.map((i) => i.ex)} size={56} />
         <div className="grow">
           <p className="h3 clamp2">{tx(t.name)}</p>
-          <p className="xs muted" style={{ marginTop: 3 }}>{tx(TYPES[t.type])} · {t.items.length} {L('exos', 'exercises')} · ~{t.duration} min</p>
+          <p className="xs muted" style={{ marginTop: 3 }}>{tx(TYPES[t.type])} · {t.items.length} {L('exercices', 'exercises')} · ~{t.duration} min</p>
         </div>
       </Link>
       {right}
@@ -70,8 +69,9 @@ function Mine() {
               const st = week?.slots.find((x) => x.templateId === d.templateId && x.weekday === d.weekday)?.status;
               return t ? (
                 <Link key={i} to={`/seance/${t.id}?p=${active.id}`} className="line">
-                  <span className="grow">{tx(t.name)}</span>
-                  <span className={`small ${st === 'done' ? 'accent' : 'muted'}`} style={st === 'late' ? { color: 'var(--orange)' } : undefined}>
+                  <span className={`grow ${st === 'done' ? 'muted' : ''}`}>{tx(t.name)}</span>
+                  <span className="small muted row" style={{ gap: 6, ...(st === 'late' ? { color: 'var(--orange)' } : {}) }}>
+                    {st === 'done' && <Icon name="check" size={16} />}
                     {st === 'done' ? L('Faite', 'Done') : st === 'late' ? L('À rattraper', 'To catch up') : st === 'today' ? L('Aujourd\'hui', 'Today') : d.weekday ? tx(WEEKDAYS[d.weekday - 1]) : ''}
                   </span>
                 </Link>

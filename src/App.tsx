@@ -158,6 +158,7 @@ export default function App() {
           <Route path="/bilan/:id" element={<Summary />} />
           <Route path="/progres" element={<Progress />} />
           <Route path="/reglages" element={<Settings />} />
+          <Route path="/reglages/:rubrique" element={<Settings />} />
           <Route path="/coach" element={<Coach />} />
           <Route path="/ajouter" element={<AddWorkout />} />
           <Route path="/nutrition" element={<Nutrition />} />

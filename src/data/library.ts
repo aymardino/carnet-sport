@@ -52,7 +52,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Standing_Calf_Raises', 3, '12-15', 60),
       it('Hanging_Leg_Raise', 3, '10-15', 60)
     ], [w('x_genou_mur', side(10)), w('x_hanche_9090', side(5)), w('Goblet_Squat', T('2 × 5, pause 3 s en bas', '2 × 5, 3 s pause at the bottom'))]),
-  tpl('s5_j4', T('J4 · Épaules + bench volume', 'D4 · Shoulders + bench volume'), 'muscu', 'salle', 2, 60,
+  tpl('s5_j4', T('J4 · Épaules + développé couché', 'D4 · Shoulders + bench press'), 'muscu', 'salle', 2, 60,
     T('Développé militaire, développé couché marqué et isolation.', 'Overhead press, paused bench and isolation work.'), [
       it('Seated_Barbell_Military_Press', 3, '6-8', 150, { label: T('Développé militaire assis (dossier)', 'Seated overhead press (back support)') }),
       it('Barbell_Bench_Press_-_Medium_Grip', 3, '5-6', 150, { label: T('Développé couché pause (1 s)', 'Paused bench press (1 s)'), note: T('Marque 1 s d\'arrêt sur la poitrine.', 'Hold 1 s on the chest.') }),
@@ -70,7 +70,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ], [w('Cat_Stretch', '10'), w('x_bird_dog', side(6)), w('Butt_Lift_Bridge', '12'), w('x_charniere_baton', '8')]),
 
   /* ---------- Push Pull Legs ---------- */
-  tpl('ppl_push_a', T('Push A · Pecs dominante', 'Push A · Chest focus'), 'muscu', 'salle', 2, 60,
+  tpl('ppl_push_a', T('Push A · Priorité pecs', 'Push A · Chest focus'), 'muscu', 'salle', 2, 60,
     T('Développé couché lourd, épaules et triceps.', 'Heavy bench, shoulders and triceps.'), [
       it('Barbell_Bench_Press_-_Medium_Grip', 4, '6-8', 150),
       it('Seated_Dumbbell_Press', 3, '8-10', 120),
@@ -97,7 +97,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       it('Standing_Calf_Raises', 4, '12-15', 60),
       it('Hanging_Leg_Raise', 3, '10-15', 60)
     ], WU_BAS),
-  tpl('ppl_push_b', T('Push B · Épaules dominante', 'Push B · Shoulder focus'), 'muscu', 'salle', 2, 60,
+  tpl('ppl_push_b', T('Push B · Priorité épaules', 'Push B · Shoulder focus'), 'muscu', 'salle', 2, 60,
     T('Développé militaire, incliné, dips et isolation.', 'Overhead press, incline, dips and isolation.'), [
       it('Standing_Military_Press', 4, '5-8', 150),
       it('Barbell_Incline_Bench_Press_-_Medium_Grip', 3, '8-10', 120),

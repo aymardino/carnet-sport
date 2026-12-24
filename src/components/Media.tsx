@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Exercise, MuscleCode } from '../types';
-import { photoUrls } from '../lib/exercises';
+import { getEx, photoUrls } from '../lib/exercises';
 import { BODY_BACK, BODY_FRONT } from '../data/body';
 import { Icon } from './ui';
 
@@ -35,6 +35,20 @@ export function MuscleMap({ p, s, size = 56, view = 'auto', cardio = false, bg =
     </span>
   );
 }
+
+/** Vignette d'une séance : les muscles de ses exercices, vus du côté où l'on travaille le plus. */
+export function SessionMap({ ids, size = 52 }: { ids: string[]; size?: number }) {
+  const list = ids.map(getEx);
+  const cardio = list.length > 0 && list.every((e) => e.mode === 'cardio');
+  const n = (m: MuscleCode) => list.filter((e) => e.p.includes(m)).length;
+  const all = [...new Set(list.flatMap((e) => e.p))].sort((a, b) => n(b) - n(a));
+  let back = 0;
+  for (const m of all) back += (BACK.includes(m) ? 1 : FRONT.includes(m) ? -1 : 0) * n(m);
+  // les muscles du jour en plein, ceux travaillés au passage en atténué
+  const main = all.filter((m) => n(m) * 2 > n(all[0]));
+  return <MuscleMap p={main} s={all.filter((m) => !main.includes(m))} size={size} view={back > 0 ? 'dos' : 'avant'} cardio={cardio} />;
+}
+
 /** Image d'une source qui bascule sur la suivante en cas d'erreur. */
 function Img({ srcs, alt, onFail }: { srcs: string[]; alt: string; onFail: () => void }) {
   const [i, setI] = useState(0);

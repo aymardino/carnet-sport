@@ -32,6 +32,12 @@ export function getEx(id: string): Exercise {
 
 export const exName = (e: Exercise, lang: Lang) => (lang === 'en' ? e.en : e.fr);
 
+/** Consignes d'exécution : en français quand elles existent, sinon celles de la base libre (en anglais). */
+export function exSteps(e: Exercise, lang: Lang): { steps: string[]; english: boolean } {
+  const fr = lang === 'fr' && e.insFr?.length ? e.insFr : undefined;
+  return fr ? { steps: fr, english: false } : { steps: e.ins, english: lang === 'fr' };
+}
+
 export function useAllExercises(): Exercise[] {
   const custom = useStore((s) => s.customExercises);
   return useMemo(() => [...custom, ...LIB], [custom]);

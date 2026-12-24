@@ -23,11 +23,12 @@ async function boot() {
     if (useStore.persist.hasHydrated()) resolve();
     else useStore.persist.onFinishHydration(() => resolve());
   });
-  const lib = import('./data/exercises.json');
+  const lib = Promise.all([import('./data/exercises.json'), import('./data/instructions-fr')]);
   await hydrated;
   document.documentElement.lang = useStore.getState().settings.lang;
   void askPersist();
   root.render(<StrictMode><App /></StrictMode>);
-  setLibrary((await lib).default as unknown as Exercise[]);
+  const [base, fr] = await lib;
+  setLibrary((base.default as unknown as Exercise[]).map((e) => (fr.INSTRUCTIONS_FR[e.id] ? { ...e, insFr: fr.INSTRUCTIONS_FR[e.id] } : e)));
 }
 void boot();

@@ -7,10 +7,10 @@ import { useL } from '../lib/i18n';
 import { getEx, getProgram, getTemplate } from '../lib/exercises';
 import { GOALS, LEVELS, PLACES, WEEKDAYS } from '../lib/labels';
 import { addDays, fmtDay, fmtShort, isoDate, mondayOf } from '../lib/dates';
-import { phaseAt, phaseWeeks, planFor } from '../lib/training';
+import { dayPlan, phaseAt, phaseWeeks } from '../lib/training';
 import { useStartWorkout } from '../lib/useStart';
 import { Icon, Sheet, TopBar, toast } from '../components/ui';
-import { MuscleMap, Thumb } from '../components/Media';
+import { MuscleMap, SessionMap } from '../components/Media';
 
 /** Copie un programme prédéfini (et ses séances) dans « mes programmes » pour le personnaliser. */
 export function copyProgram(p: Program, lang: 'fr' | 'en'): string {
@@ -41,6 +41,7 @@ export default function ProgramDetail() {
   const sessions = useStore((s) => s.sessions);
   const activeProgram = useStore((s) => s.activeProgram);
   const setActive = useStore((s) => s.setActiveProgram);
+  const catchUp = useStore((s) => s.settings.catchUp !== false);
   const deleteProgram = useStore((s) => s.deleteProgram);
   useStore((s) => s.programs);
   const p = getProgram(id);
@@ -59,7 +60,7 @@ export default function ProgramDetail() {
     if (prev?.label === label) prev.weeks.push(w.start); else blocks.push({ label, weeks: [w.start] });
   }
   const nowMonday = mondayOf(new Date()).getTime();
-  const plan = planFor(p, sessions, new Date());
+  const plan = dayPlan(p, sessions, new Date(), catchUp);
   const mine = sessions.filter((s) => s.programId === p.id);
   const allMuscles = new Set(p.days.flatMap((d) => getTemplate(d.templateId)?.items.flatMap((i) => getEx(i.ex).p) ?? []));
 
@@ -80,7 +81,7 @@ export default function ProgramDetail() {
       <section className="row" style={{ gap: 14 }}>
         <div className="grow">
           <h1 className="title-xl">{tx(p.name)}</h1>
-          <p className="small muted" style={{ marginTop: 6 }}>{isActive && <b className="accent">{L('En cours. ', 'Current. ')}</b>}{p.ai ? L('Composé par le coach IA. ', 'Built by the AI coach. ') : ''}{tx(GOALS[p.goal])}, {tx(LEVELS[p.level]).toLowerCase()}, {tx(PLACES[p.place]).toLowerCase()}. {p.perWeek} {L('séances par semaine', 'sessions a week')}{weeks.length ? L(` pendant ${weeks.length} semaines`, ` for ${weeks.length} weeks`) : ''}.</p>
+          <p className="small muted" style={{ marginTop: 6 }}>{isActive && <b className="soft">{L('En cours. ', 'Current. ')}</b>}{p.ai ? L('Composé par le coach IA. ', 'Built by the AI coach. ') : ''}{tx(GOALS[p.goal])}, {tx(LEVELS[p.level]).toLowerCase()}, {tx(PLACES[p.place]).toLowerCase()}. {p.perWeek} {L('séances par semaine', 'sessions a week')}{weeks.length ? L(` pendant ${weeks.length} semaines`, ` for ${weeks.length} weeks`) : ''}.</p>
         </div>
         <MuscleMap p={[...allMuscles]} s={[]} size={104} full bg="transparent" />
       </section>
@@ -96,7 +97,7 @@ export default function ProgramDetail() {
 
       {isActive ? (
         <div className="row">
-          {plan.template && <button className="btn primary lg" style={{ flex: 1.4 }} onClick={() => start(plan.template, p.id)}><Icon name="play" size={16} />{plan.rest ? L('Séance suivante', 'Next session') : L('Séance du jour', 'Today\'s session')}</button>}
+          {plan.template && <button className="btn primary lg" style={{ flex: 1.4 }} onClick={() => start(plan.template, p.id)}><Icon name="play" size={16} />{plan.lateFrom ? L('Rattraper', 'Catch up') : plan.rest ? L('Séance suivante', 'Next session') : L('Séance du jour', 'Today\'s session')}</button>}
           <button className="btn lg" style={{ flex: 1 }} onClick={() => { if (window.confirm(L('Arrêter de suivre ce programme ?', 'Stop following this program?'))) setActive(null); }}>{L('Arrêter', 'Stop')}</button>
         </div>
       ) : (
@@ -138,14 +139,17 @@ export default function ProgramDetail() {
             const t = getTemplate(d.templateId);
             if (!t) return null;
             const last = [...mine].reverse().find((s) => s.templateId === t.id);
+            const st = isActive ? plan.slots.find((x) => x.templateId === d.templateId && x.weekday === (d.weekday ?? 0))?.status : undefined;
             const next = isActive && plan.template?.id === t.id;
+            const day = d.weekday ? tx(WEEKDAYS[d.weekday - 1]) : `${L('Jour', 'Day')} ${i + 1}`;
             return (
               <Link key={i} to={`/seance/${t.id}?p=${p.id}`} className="card link">
-                {t.items[0] && <Thumb ex={getEx(t.items[0].ex)} size={52} />}
+                <SessionMap ids={t.items.map((x) => x.ex)} size={52} />
                 <div className="grow">
-                  <p className="h3 clamp2">{tx(t.name)}</p>
-                  <p className="small muted" style={{ marginTop: 2 }}>{next && <b className="accent">{L('Prochaine. ', 'Next. ')}</b>}{d.weekday ? tx(WEEKDAYS[d.weekday - 1]) : `${L('Jour', 'Day')} ${i + 1}`}, {last ? `${L('faite le', 'done on')} ${fmtDay(last.start, lang)}` : L(`environ ${t.duration} min`, `about ${t.duration} min`)}</p>
+                  <p className={`h3 clamp2 ${st === 'done' ? 'muted' : ''}`}>{tx(t.name)}</p>
+                  <p className="small muted" style={{ marginTop: 2 }}>{next && <b className="soft">{st === 'late' ? L('À rattraper. ', 'To catch up. ') : L('Prochaine. ', 'Next. ')}</b>}{day}, {last ? `${L('faite le', 'done on')} ${fmtDay(last.start, lang)}` : L(`environ ${t.duration} min`, `about ${t.duration} min`)}</p>
                 </div>
+                {st === 'done' && <Icon name="check" size={18} className="muted" />}
               </Link>
             );
           })}

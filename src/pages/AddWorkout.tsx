@@ -6,7 +6,7 @@ import { useL } from '../lib/i18n';
 import { getEx, getTemplate, programCover, usePrograms, useTemplates } from '../lib/exercises';
 import { GOALS, LEVELS, PLACES, TYPES } from '../lib/labels';
 import { Icon, TopBar, toast } from '../components/ui';
-import { MuscleMap, Thumb } from '../components/Media';
+import { MuscleMap, SessionMap, Thumb } from '../components/Media';
 
 /* Ce que la personne veut travailler : un but, une zone du corps ou un style */
 type Obj = { id: string; fr: string; en: string; group: 'but' | 'zone' | 'style' };
@@ -17,13 +17,14 @@ const OBJECTIVES: Obj[] = [
   { id: 'forme', fr: 'Être en forme', en: 'Get fit', group: 'but' },
   { id: 'endurance', fr: 'Courir, endurance', en: 'Running, endurance', group: 'but' },
   { id: 'mobilite', fr: 'Mobilité, souplesse', en: 'Mobility', group: 'but' },
-  { id: 'z_pecs', fr: 'Pectoraux', en: 'Chest', group: 'zone' },
+  { id: 'z_pecs', fr: 'Pecs', en: 'Chest', group: 'zone' },
   { id: 'z_dos', fr: 'Dos', en: 'Back', group: 'zone' },
   { id: 'z_epaules', fr: 'Épaules', en: 'Shoulders', group: 'zone' },
   { id: 'z_bras', fr: 'Bras', en: 'Arms', group: 'zone' },
   { id: 'z_jambes', fr: 'Jambes', en: 'Legs', group: 'zone' },
   { id: 'z_fessiers', fr: 'Fessiers', en: 'Glutes', group: 'zone' },
-  { id: 'z_abdos', fr: 'Abdos, gainage', en: 'Abs, core', group: 'zone' },
+  { id: 'z_abdos', fr: 'Abdos', en: 'Abs', group: 'zone' },
+  { id: 'z_corps', fr: 'Corps entier', en: 'Full body', group: 'zone' },
   { id: 's_hiit', fr: 'Cross-training, HIIT', en: 'Cross-training, HIIT', group: 'style' },
   { id: 's_cali', fr: 'Poids du corps', en: 'Bodyweight', group: 'style' },
   { id: 's_maison', fr: 'À la maison', en: 'At home', group: 'style' }
@@ -34,11 +35,17 @@ const ZONES: Record<string, string[]> = {
   z_fessiers: ['fessiers', 'abducteurs'], z_abdos: ['abdos']
 };
 /* muscles affichés sur la vignette de chaque zone */
-const ZONE_MAP: Record<string, MuscleCode[]> = { ...(ZONES as Record<string, MuscleCode[]>), z_jambes: ['quadriceps', 'mollets', 'adducteurs'], z_fessiers: ['fessiers'] };
+const ZONE_MAP: Record<string, MuscleCode[]> = { ...(ZONES as Record<string, MuscleCode[]>), z_jambes: ['quadriceps', 'mollets', 'adducteurs'], z_fessiers: ['fessiers'],
+  z_corps: ['pecs', 'epaules', 'biceps', 'abdos', 'quadriceps'] };
 const ZONE_PROGRAMS: Record<string, string[]> = { z_bras: ['p_bras'], z_fessiers: ['p_fessiers'], z_jambes: ['p_fessiers'], z_abdos: ['p_abdos'], z_dos: ['p_tractions'] };
 
 const zoneScore = (t: Template | undefined, zone: string) => {
   if (!t?.items.length) return 0;
+  if (zone === 'z_corps') {
+    // haut et bas du corps dans la même séance
+    const part = (z: string[]) => t.items.filter((i) => getEx(i.ex).p.some((m) => z.some((k) => ZONES[k].includes(m)))).length / t.items.length;
+    return part(['z_jambes']) >= 0.25 && part(['z_pecs', 'z_dos', 'z_epaules', 'z_bras']) >= 0.3 ? 1 : 0;
+  }
   const set = ZONES[zone];
   return t.items.filter((i) => getEx(i.ex).p.some((m) => set.includes(m))).length / t.items.length;
 };
@@ -116,10 +123,10 @@ export default function AddWorkout() {
           </section>
           <section className="col">
             <h2 className="h2">{L('Une zone du corps', 'A body area')}</h2>
-            <div className="grid3">
+            <div className="zones">
               {OBJECTIVES.filter((x) => x.group === 'zone').map((x) => (
                 <button key={x.id} className="zone" onClick={() => setParams({ obj: x.id })}>
-                  <MuscleMap p={ZONE_MAP[x.id]} s={[]} size={84} bg="transparent" />{lang === 'en' ? x.en : x.fr}
+                  <MuscleMap p={ZONE_MAP[x.id]} s={[]} size={64} bg="transparent" />{lang === 'en' ? x.en : x.fr}
                 </button>
               ))}
             </div>
@@ -192,7 +199,7 @@ export default function AddWorkout() {
               <div className="list">
                 {res.tpl.map((t) => (
                   <Link key={t.id} to={`/seance/${t.id}`} className="card link" style={{ padding: 8 }}>
-                    {t.items[0] ? <Thumb ex={getEx(t.items[0].ex)} size={52} /> : <span className="thumb" style={{ width: 52, height: 52 }} />}
+                    <SessionMap ids={t.items.map((i) => i.ex)} size={52} />
                     <div className="grow">
                       <p className="h3 clamp2">{tx(t.name)}</p>
                       <p className="xs muted">{tx(TYPES[t.type])} · {tx(LEVELS[t.level])} · ~{t.duration} min</p>

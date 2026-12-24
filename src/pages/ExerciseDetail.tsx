@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
-import { exName, getEx, youtubeUrl } from '../lib/exercises';
+import { exName, exSteps, getEx, youtubeUrl } from '../lib/exercises';
 import { CATEGORIES, EQUIPMENT, LEVELS, MUSCLES } from '../lib/labels';
 import { fmtDay, fmtShort } from '../lib/dates';
 import { bestOf, doneSets, e1rm, fmtSet } from '../lib/training';
@@ -37,8 +37,7 @@ export default function ExerciseDetail() {
     return { x: h.s.start, y: top || reps, label: fmtShort(h.s.start, lang) };
   }).filter((p) => p.y > 0);
   const maxKg = Math.max(0, ...history.flatMap((h) => doneSets(h.e!).map((st) => st.kg ?? 0)));
-  const steps = lang === 'fr' && ex.insFr?.length ? ex.insFr : ex.ins;
-  const stepsAreEn = !(lang === 'fr' && ex.insFr?.length) && lang === 'fr';
+  const { steps, english: stepsAreEn } = exSteps(ex, lang);
 
   return (
     <div className="page">
@@ -54,7 +53,7 @@ export default function ExerciseDetail() {
         <MuscleMap p={ex.p} s={ex.s} size={104} view="avant" cardio={ex.mode === 'cardio'} full bg="transparent" />
         <MuscleMap p={ex.p} s={ex.s} size={104} view="dos" cardio={ex.mode === 'cardio'} full bg="transparent" />
         <div className="col grow" style={{ gap: 8, paddingLeft: 8 }}>
-          {ex.p.length > 0 && <p className="small"><b className="accent">{ex.p.map((m) => tx(MUSCLES[m])).join(', ')}</b></p>}
+          {ex.p.length > 0 && <p className="small"><b>{ex.p.map((m) => tx(MUSCLES[m])).join(', ')}</b></p>}
           {ex.s.length > 0 && <p className="small muted">{L('Aide aussi : ', 'Also works: ')}{ex.s.map((m) => tx(MUSCLES[m]).toLowerCase()).join(', ')}</p>}
         </div>
       </section>
@@ -64,17 +63,29 @@ export default function ExerciseDetail() {
         {!ex.video && <a className="btn" style={{ flex: 1 }} href={youtubeUrl(ex, lang === 'en' ? 'fr' : 'en')} target="_blank" rel="noreferrer"><Icon name="globe" size={18} />{lang === 'en' ? 'En français' : 'In English'}</a>}
       </div>
 
+      {steps.length > 0 && (
+        <section className="col">
+          <div className="row between">
+            <h2 className="h2">{L('Exécution', 'How to')}</h2>
+            {stepsAreEn && <a className="btn text tap" target="_blank" rel="noreferrer"
+              href={`https://translate.google.com/?sl=en&tl=fr&op=translate&text=${encodeURIComponent(steps.join('\n'))}`}>{L('Traduire', 'Translate')}</a>}
+          </div>
+          {stepsAreEn && <p className="xs muted">{L('Consignes de la base libre, en anglais.', 'Instructions from the open database.')}</p>}
+          <ol className="steps">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+        </section>
+      )}
+
       {(best.set || history.length > 0) && (
         <section className="col">
           <h2 className="h2">{L('Mes performances', 'My performance')}</h2>
           <div className="stats">
-            <div className="stat"><div className="v">{best.e1rm ? fmtNum(best.e1rm, lang, 0) : '—'}</div><div className="l">{L('1RM estimé (kg)', 'Est. 1RM (kg)')}</div></div>
+            <div className="stat"><div className="v">{best.e1rm ? fmtNum(best.e1rm, lang, 0) : '—'}</div><div className="l">{L('kg max estimé sur 1 rép.', 'kg, est. 1-rep max')}</div></div>
             <div className="stat"><div className="v">{best.set ? `${fmtNum(best.set.kg!, lang)}×${best.set.reps}` : '—'}</div><div className="l">{L('meilleure série', 'best set')}</div></div>
-            <div className="stat"><div className="v">{maxKg ? fmtNum(maxKg, lang) : history.length}</div><div className="l">{maxKg ? L('kg max', 'max kg') : L('séances', 'sessions')}</div></div>
+            <div className="stat"><div className="v">{maxKg ? fmtNum(maxKg, lang) : history.length}</div><div className="l">{maxKg ? L('kg, la plus lourde', 'kg, heaviest') : L('séances', 'sessions')}</div></div>
           </div>
           {series.length >= 2 && (
             <div className="card">
-              <p className="xs muted" style={{ marginBottom: 6 }}>{maxKg ? L('1RM estimé par séance', 'Estimated 1RM per session') : L('Meilleure série par séance', 'Best set per session')}</p>
+              <p className="xs muted" style={{ marginBottom: 6 }}>{maxKg ? L('Charge max estimée, séance par séance (kg)', 'Estimated max per session (kg)') : L('Meilleure série par séance', 'Best set per session')}</p>
               <LineChart points={series} fmt={(v) => fmtNum(v, lang, 0)} />
             </div>
           )}
@@ -86,18 +97,6 @@ export default function ExerciseDetail() {
               </div>
             ))}
           </div>
-        </section>
-      )}
-
-      {steps.length > 0 && (
-        <section className="col">
-          <div className="row between">
-            <h2 className="h2">{L('Exécution', 'How to')}</h2>
-            {stepsAreEn && <a className="btn text tap" target="_blank" rel="noreferrer"
-              href={`https://translate.google.com/?sl=en&tl=fr&op=translate&text=${encodeURIComponent(steps.join('\n'))}`}>{L('Traduire', 'Translate')}</a>}
-          </div>
-          {stepsAreEn && <p className="xs muted">{L('Consignes de la base libre, en anglais.', 'Instructions from the open database.')}</p>}
-          <ol className="steps small">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
         </section>
       )}
 

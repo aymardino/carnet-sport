@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { EMPTY, useStore } from '../lib/store';
-import { useL } from '../lib/i18n';
+import { useL, fmtNum } from '../lib/i18n';
 import { askPersist, exportBackup, importBackup } from '../lib/backup';
 import { driveBackup, driveConfigured, driveDisconnect, driveRestore } from '../lib/drive';
 import { askNotif, beep, notifGranted, notifSupported, ringRest, unlockAudio } from '../lib/restAlarm';
 import { fmtDay, fmtSec } from '../lib/dates';
 import { libraryCount } from '../lib/exercises';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { Icon, TopBar, toast } from '../components/ui';
 
 const ACCENTS = ['#C6F432', '#5CC8FF', '#FF8A5C', '#B69CFF', '#FFD84D'];
 
 export default function Settings() {
   const { L, lang } = useL();
+  const { rubrique } = useParams();
   const st = useStore((s) => s.settings);
   const set = useStore((s) => s.setSettings);
   const counts = {
@@ -29,11 +30,48 @@ export default function Settings() {
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => { void navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(null)); }, []);
 
+  const looks: Record<string, string> = { classique: L('classique', 'classic'), sport: 'sport', clair: L('clair', 'light'), carnet: L('carnet', 'notebook') };
+  const sections: { id: string; title: string; now: string }[] = [
+    { id: 'profil', title: L('Profil et apparence', 'Profile and look'), now: `${st.profile.prenom ?? ''}, ${lang === 'fr' ? 'français' : 'English'}, ${L('style', 'look')} ${looks[st.look ?? 'sport']}` },
+    { id: 'seances', title: L('Séances', 'Workouts'), now: `${L('Repos', 'Rest')} ${fmtSec(st.rest)}, ${st.catchUp !== false ? L('rattrapage activé', 'catch-up on') : L('rattrapage désactivé', 'catch-up off')}` },
+    { id: 'sauvegarde', title: L('Sauvegarde', 'Backup'), now: driveOn ? `Google Drive, ${st.drive?.lastSync ? fmtDay(st.drive.lastSync, lang) : L('jamais synchronisé', 'never synced')}` : st.lastBackup ? `${L('Fichier du', 'File from')} ${fmtDay(st.lastBackup, lang)}` : L('Aucune sauvegarde', 'No backup yet') },
+    { id: 'coach', title: L('Coach IA', 'AI coach'), now: st.apiKey ? L('Clé enregistrée sur ce téléphone', 'Key saved on this phone') : L('Il manque ta clé API', 'Your API key is missing') }
+  ];
+  const cur = sections.find((x) => x.id === rubrique);
+
+  if (!cur) {
+    return (
+      <div className="page">
+        <TopBar title={L('Réglages', 'Settings')} />
+        <div className="list">
+          {sections.map((x) => (
+            <Link key={x.id} to={`/reglages/${x.id}`} className="card link">
+              <div className="grow"><p className="h3">{x.title}</p><p className="small muted">{x.now}</p></div>
+              <Icon name="next" size={18} className="muted" />
+            </Link>
+          ))}
+          <Link to="/nutrition/objectifs" className="card link">
+            <div className="grow"><p className="h3">{L('Objectifs nutrition', 'Nutrition targets')}</p><p className="small muted">{L('Calories, protéines, préférences', 'Calories, protein, preferences')}</p></div>
+            <Icon name="next" size={18} className="muted" />
+          </Link>
+        </div>
+        <section className="col small soft">
+          <h2 className="h3" style={{ color: 'var(--text)' }}>{L('À propos', 'About')}</h2>
+          <p>Forge 1.3, {libraryCount()} {L('exercices', 'exercises')}</p>
+          <p>{L('Gratuit, sans compte, sans publicité. Tes données ne quittent jamais ton téléphone (sauf les appels au coach IA, envoyés à Anthropic avec ta clé, et les recherches de produits envoyées à Open Food Facts).', 'Free, no account, no ads. Your data never leaves your phone (except AI coach requests, sent to Anthropic with your key, and product lookups sent to Open Food Facts).')}</p>
+          <p className="xs muted">{L('Produits du commerce : Open Food Facts (ODbL). Aliments de base : valeurs moyennes indicatives.', 'Packaged products: Open Food Facts (ODbL). Basic foods: indicative average values.')}</p>
+          <p className="xs muted">{L('Photos et consignes d\'exercices : free-exercise-db (domaine public). Planches anatomiques : react-native-body-highlighter (MIT). Les conseils de l\'appli ne remplacent pas l\'avis d\'un médecin ou d\'un coach.', 'Exercise photos and instructions: free-exercise-db (public domain). Body maps: react-native-body-highlighter (MIT). The app\'s advice doesn\'t replace a doctor\'s or coach\'s opinion.')}</p>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="page">
-      <TopBar title={L('Réglages', 'Settings')} />
+      <TopBar title={cur.title} />
 
-      <section className="card col">
+      {rubrique === 'profil' && (
+        <section className="col" style={{ gap: 14 }}>
         <label className="field"><span>{L('Prénom', 'First name')}</span>
           <input className="input" value={st.profile.prenom ?? ''} onChange={(e) => set({ profile: { ...st.profile, prenom: e.target.value } })} onBlur={(e) => { if (!e.target.value.trim()) set({ profile: { ...st.profile, prenom: st.profile.prenom?.trim() || 'Athlète' } }); }} /></label>
         <h2 className="h3">{L('Langue', 'Language')}</h2>
@@ -68,27 +106,32 @@ export default function Settings() {
           ))}
         </div>
         </>}
-      </section>
+        </section>
+      )}
 
-      <section className="card col">
-        <h2 className="h3">{L('Séances', 'Workouts')}</h2>
+      {rubrique === 'seances' && (
+        <section className="col" style={{ gap: 16 }}>
         <label className="switch small">
           <span><b>{L('Rattraper une séance ratée', 'Catch up a missed workout')}</b><br /><span className="xs muted">{L('Si tu rates une séance, elle t\'est proposée le jour suivant et ta semaine se décale (sinon, l\'appli s\'en tient au jour prévu).', 'If you miss a workout, it is offered the next day and your week shifts (otherwise the app sticks to the planned day).')}</span></span>
           <input type="checkbox" checked={st.catchUp !== false} onChange={(e) => set({ catchUp: e.target.checked })} />
         </label>
-        <div className="grid3">
-          <label className="field"><span>{L('Repos', 'Rest')}</span>
-            <select className="input" value={st.rest} onChange={(e) => set({ rest: Number(e.target.value) })}>
-              {[45, 60, 90, 120, 150, 180, 240].map((r) => <option key={r} value={r}>{fmtSec(r)}</option>)}
-            </select></label>
-          <label className="field"><span>{L('Palier barre', 'Bar step')}</span>
-            <select className="input" value={st.incBarre} onChange={(e) => set({ incBarre: Number(e.target.value) })}>
-              {[1, 1.25, 2, 2.5, 5].map((r) => <option key={r} value={r}>{r} kg</option>)}
-            </select></label>
-          <label className="field"><span>{L('Palier halt.', 'Dumbbell step')}</span>
-            <select className="input" value={st.incHalteres} onChange={(e) => set({ incHalteres: Number(e.target.value) })}>
-              {[1, 1.5, 2, 2.5].map((r) => <option key={r} value={r}>{r} kg</option>)}
-            </select></label>
+        <label className="field"><span>{L('Temps de repos par défaut', 'Default rest time')}</span>
+          <select className="input" value={st.rest} onChange={(e) => set({ rest: Number(e.target.value) })}>
+            {[45, 60, 90, 120, 150, 180, 240].map((r) => <option key={r} value={r}>{fmtSec(r)}</option>)}
+          </select></label>
+        <div>
+          <h2 className="h3">{L('Quand tu réussis toutes tes séries', 'When you hit every set')}</h2>
+          <p className="small muted" style={{ margin: '2px 0 10px' }}>{L('L\'appli te propose d\'ajouter cette charge la fois suivante.', 'The app suggests adding this much next time.')}</p>
+          <div className="grid2">
+            <label className="field"><span>{L('À la barre', 'Barbell')}</span>
+              <select className="input" value={st.incBarre} onChange={(e) => set({ incBarre: Number(e.target.value) })}>
+                {[1, 1.25, 2, 2.5, 5].map((r) => <option key={r} value={r}>+ {fmtNum(r, lang, 2)} kg</option>)}
+              </select></label>
+            <label className="field"><span>{L('Aux haltères', 'Dumbbells')}</span>
+              <select className="input" value={st.incHalteres} onChange={(e) => set({ incHalteres: Number(e.target.value) })}>
+                {[1, 1.5, 2, 2.5].map((r) => <option key={r} value={r}>+ {fmtNum(r, lang, 2)} kg</option>)}
+              </select></label>
+          </div>
         </div>
         <label className="switch small"><span>{L('Sonnerie à la fin du repos', 'Sound when rest ends')}</span><input type="checkbox" checked={st.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
         <label className="switch small"><span>{L('Notification si le téléphone est verrouillé', 'Notification when the phone is locked')}</span>
@@ -104,16 +147,13 @@ export default function Settings() {
           <button className="btn sm" style={{ flex: 1 }} disabled={!notif} onClick={() => { unlockAudio(); toast(L('Verrouille ton téléphone : notification dans 8 s', 'Lock your phone: notification in 8 s')); setTimeout(() => ringRest(L('test', 'test')), 8000); }}>{L('Tester verrouillé', 'Test locked')}</button>
         </div>
         <p className="xs muted">{L('Pas de son ? Monte le volume multimédia. Sur certains téléphones (Xiaomi, Samsung…), désactive l\'optimisation de batterie pour Chrome, sinon Android peut retarder l\'alarme quand l\'écran est éteint.', 'No sound? Turn up the media volume. On some phones (Xiaomi, Samsung…), turn off battery optimisation for Chrome, otherwise Android may delay the alarm when the screen is off.')}</p>
-        <p className="xs muted">{L('Le palier est la charge ajoutée quand toutes tes séries atteignent le haut de la fourchette.', 'The step is the weight added once every set hits the top of the rep range.')}</p>
-      </section>
+        </section>
+      )}
 
-      <Link to="/nutrition/objectifs" className="card link">
-        <div className="grow"><p className="h3">{L('Nutrition', 'Nutrition')}</p><p className="xs muted">{L('Objectifs caloriques, macros, préférences alimentaires', 'Calorie targets, macros, food preferences')}</p></div>
-        <Icon name="next" />
-      </Link>
-
-      <section className="card col">
-        <h2 className="h3">{L('Sauvegarde automatique Google Drive', 'Automatic Google Drive backup')}</h2>
+      {rubrique === 'sauvegarde' && (
+        <>
+      <section className="col">
+        <h2 className="h2">{L('Automatique, sur Google Drive', 'Automatic, on Google Drive')}</h2>
         {!driveConfigured() ? (
           <p className="small muted">{L('Bientôt disponible sur cette version : la connexion Google n\'est pas encore configurée.', 'Coming soon on this version: Google sign-in is not configured yet.')}</p>
         ) : (
@@ -137,14 +177,14 @@ export default function Settings() {
         )}
       </section>
 
-      <section className="card col">
-        <h2 className="h3">{L('Sauvegarde manuelle (fichier)', 'Manual backup (file)')}</h2>
+      <section className="col">
+        <h2 className="h2">{L('À la main, dans un fichier', 'By hand, in a file')}</h2>
         <p className="small soft">{L('Tout est enregistré sur ce téléphone, rien sur un serveur. Exporte une sauvegarde de temps en temps (Drive, mail, fichiers…) pour ne rien perdre si tu changes de téléphone.',
           'Everything is stored on this phone, nothing on a server. Export a backup from time to time (Drive, email, files…) so you never lose anything when changing phones.')}</p>
         <p className="xs muted">{counts.s} {L('séances', 'workouts')} · {counts.t} {L('séances perso', 'custom sessions')} · {counts.p} {L('programmes perso', 'custom programs')} · {counts.b} {L('mesures', 'entries')}</p>
         <p className="xs muted">{L('Dernière sauvegarde', 'Last backup')} : {st.lastBackup ? fmtDay(st.lastBackup, lang) : L('jamais', 'never')}</p>
         <div className="row">
-          <button className="btn primary" style={{ flex: 1 }} onClick={async () => { try { const r = await exportBackup(true); toast(r === 'shared' ? L('Sauvegarde partagée', 'Backup shared') : L('Sauvegarde téléchargée', 'Backup downloaded')); } catch { /* annulé */ } }}><Icon name="share" size={18} />{L('Exporter', 'Export')}</button>
+          <button className="btn" style={{ flex: 1 }} onClick={async () => { try { const r = await exportBackup(true); toast(r === 'shared' ? L('Sauvegarde partagée', 'Backup shared') : L('Sauvegarde téléchargée', 'Backup downloaded')); } catch { /* annulé */ } }}><Icon name="share" size={18} />{L('Exporter', 'Export')}</button>
           <button className="btn" style={{ flex: 1 }} onClick={async () => { await exportBackup(false); toast(L('Sauvegarde téléchargée', 'Backup downloaded')); }}><Icon name="download" size={18} />{L('Télécharger', 'Download')}</button>
         </div>
         <div className="seg">
@@ -170,8 +210,18 @@ export default function Settings() {
         </p>
       </section>
 
-      <section className="card col">
-        <h2 className="h3 row">{L('Coach IA (Claude)', 'AI coach (Claude)')}</h2>
+      <button className="btn danger block" onClick={() => {
+        if (window.confirm(L('Effacer TOUTES tes données de ce téléphone ? Exporte une sauvegarde avant.', 'Erase ALL your data from this phone? Export a backup first.'))
+          && window.confirm(L('Vraiment ? C\'est définitif.', 'Really? This cannot be undone.'))) {
+          useStore.getState().replaceAll({ ...EMPTY, settings: { ...st, lastBackup: undefined } });
+          toast(L('Données effacées', 'Data erased'));
+        }
+      }}><Icon name="trash" size={18} />{L('Effacer toutes mes données', 'Erase all my data')}</button>
+        </>
+      )}
+
+      {rubrique === 'coach' && (
+        <section className="col" style={{ gap: 14 }}>
         <p className="small soft">{L('Colle ta clé API Anthropic pour les programmes sur mesure, l\'analyse de photos de repas et les plans de repas. Elle reste sur ce téléphone et n\'est jamais exportée. Chaque génération est facturée sur ton compte Anthropic.',
           'Paste your Anthropic API key for tailor-made programs, meal-photo analysis and meal plans. It stays on this phone and is never exported. Each generation is billed to your Anthropic account.')}</p>
         <div className="row">
@@ -185,23 +235,8 @@ export default function Settings() {
             <option value="claude-opus-5-5">Claude Opus 5.5 ({L('le plus poussé', 'most capable')})</option>
           </select></label>
         <p className="xs muted">{L('Ne partage jamais ta clé et ne la mets jamais dans le code de l\'appli. Tu peux la révoquer à tout moment sur console.anthropic.com.', 'Never share your key or put it in the app\'s code. You can revoke it anytime at console.anthropic.com.')}</p>
-      </section>
-
-      <section className="card col small soft">
-        <h2 className="h3" style={{ color: 'var(--text)' }}>{L('À propos', 'About')}</h2>
-        <p>Forge 1.3, {libraryCount()} {L('exercices', 'exercises')}</p>
-        <p>{L('Gratuit, sans compte, sans publicité. Tes données ne quittent jamais ton téléphone (sauf les appels au coach IA, envoyés à Anthropic avec ta clé, et les recherches de produits envoyées à Open Food Facts).', 'Free, no account, no ads. Your data never leaves your phone (except AI coach requests, sent to Anthropic with your key, and product lookups sent to Open Food Facts).')}</p>
-        <p className="xs muted">{L('Produits du commerce : Open Food Facts (ODbL). Aliments de base : valeurs moyennes indicatives.', 'Packaged products: Open Food Facts (ODbL). Basic foods: indicative average values.')}</p>
-        <p className="xs muted">{L('Photos et consignes d\'exercices : free-exercise-db (domaine public). Planches anatomiques : react-native-body-highlighter (MIT). Les conseils de l\'appli ne remplacent pas l\'avis d\'un médecin ou d\'un coach.', 'Exercise photos and instructions: free-exercise-db (public domain). Body maps: react-native-body-highlighter (MIT). The app\'s advice doesn\'t replace a doctor\'s or coach\'s opinion.')}</p>
-      </section>
-
-      <button className="btn danger block" onClick={() => {
-        if (window.confirm(L('Effacer TOUTES tes données de ce téléphone ? Exporte une sauvegarde avant.', 'Erase ALL your data from this phone? Export a backup first.'))
-          && window.confirm(L('Vraiment ? C\'est définitif.', 'Really? This cannot be undone.'))) {
-          useStore.getState().replaceAll({ ...EMPTY, settings: { ...st, lastBackup: undefined } });
-          toast(L('Données effacées', 'Data erased'));
-        }
-      }}><Icon name="trash" size={18} />{L('Tout effacer', 'Erase everything')}</button>
+        </section>
+      )}
     </div>
   );
 }

@@ -3,10 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { CycleBlock, Goal, Place, Program, ProgramDay } from '../types';
 import { uid, useStore } from '../lib/store';
 import { useL } from '../lib/i18n';
-import { getEx, getProgram, getTemplate, norm, useTemplates } from '../lib/exercises';
+import { getProgram, getTemplate, norm, useTemplates } from '../lib/exercises';
 import { GOALS, LEVELS, PLACES, WEEKDAYS } from '../lib/labels';
 import { Icon, Sheet, TopBar, toast } from '../components/ui';
-import { Thumb } from '../components/Media';
+import { SessionMap } from '../components/Media';
 
 export default function ProgramBuilder() {
   const { id } = useParams();
@@ -62,7 +62,7 @@ export default function ProgramBuilder() {
           const t = getTemplate(d.templateId);
           return (
             <div key={i} className="card row" style={{ padding: 8 }}>
-              {t?.items[0] ? <Thumb ex={getEx(t.items[0].ex)} size={48} /> : <span className="thumb" style={{ width: 48, height: 48 }} />}
+              <SessionMap ids={t?.items.map((x) => x.ex) ?? []} size={48} />
               <div className="grow col tight">
                 <p className="small clamp2" style={{ fontWeight: 600 }}>{t ? tx(t.name) : '?'}</p>
                 <select className="input" style={{ height: 36 }} value={d.weekday ?? 0} aria-label={L('Jour', 'Day')}
@@ -104,7 +104,7 @@ export default function ProgramBuilder() {
           <div className="list">
             {list.map((t) => (
               <button key={t.id} className="card link" style={{ border: 0, textAlign: 'left', padding: 8 }} onClick={() => { setDays((ds) => [...ds, { templateId: t.id }]); setAdding(false); }}>
-                {t.items[0] ? <Thumb ex={getEx(t.items[0].ex)} size={48} /> : <span className="thumb" style={{ width: 48, height: 48 }} />}
+                <SessionMap ids={t.items.map((x) => x.ex)} size={48} />
                 <div className="grow"><p className="h3 clamp2">{tx(t.name)}</p><p className="xs muted">{t.items.length} {L('exercices', 'exercises')}{t.builtin ? '' : L(' · perso', ' · mine')}</p></div>
               </button>
             ))}

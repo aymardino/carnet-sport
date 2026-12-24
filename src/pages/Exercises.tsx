@@ -15,7 +15,7 @@ export default function Exercises() {
     <div className="page">
       <div className="row between">
         <h1 className="h1">{L('Exercices', 'Exercises')}</h1>
-        <button className="btn" onClick={() => setCreating(true)}>+ {L('Perso', 'Custom')}</button>
+        <button className="btn" onClick={() => setCreating(true)}>{L('Créer', 'Create')}</button>
       </div>
       <p className="small muted" style={{ marginTop: -8 }}>{all.length} {L('exercices avec photos, muscles et vidéos', 'exercises with photos, muscles and videos')}</p>
       <ExerciseFilters f={f} />

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
-import { exName, getEx, getProgram } from '../lib/exercises';
+import { getEx, getProgram } from '../lib/exercises';
 import { addDays, fmtDay, fmtDuration, fmtLong, fmtMinutes, isoDate, mondayOf, today } from '../lib/dates';
 import { coachTip, dayPlan, phaseAt, sessionKm, sessionName, sessionVolume, weekStreak } from '../lib/training';
 import { getTemplate } from '../lib/exercises';
@@ -11,8 +11,8 @@ import { driveBackup, driveConfigured, driveStale } from '../lib/drive';
 import { useStartWorkout } from '../lib/useStart';
 import { WEEKDAYS } from '../lib/labels';
 import { Icon, Logo, Sheet, toast } from '../components/ui';
-import { Cover, Thumb } from '../components/Media';
-import { fmtKcal, mealNow, sum, targetsFor } from '../lib/nutrition';
+import { Cover, SessionMap } from '../components/Media';
+import { fmtKcal, lastWeight, mealNow, sum, targetsFor } from '../lib/nutrition';
 
 export default function Home() {
   const { L, tx, lang } = useL();
@@ -54,8 +54,9 @@ export default function Home() {
   const weekSessions = sessions.filter((s) => s.start >= monday);
   const weekVol = weekSessions.reduce((v, s) => v + sessionVolume(s), 0);
   const monthKm = sessions.filter((s) => new Date(s.start).getMonth() === now.getMonth()).reduce((k, s) => k + sessionKm(s), 0);
-  const recentBody = body.filter((b) => b.kg && b.date >= isoDate(addDays(now, -7)));
-  const avgKg = recentBody.length ? recentBody.reduce((a, b) => a + (b.kg ?? 0), 0) / recentBody.length : null;
+  // même chiffre que dans Progrès : la moyenne de la dernière semaine pesée (si elle date de moins de 15 jours)
+  const lastWeek = lastWeight(body);
+  const avgKg = lastWeek && lastWeek.k >= isoDate(addDays(now, -15)) ? lastWeek.avg : null;
 
   const driveOn = driveConfigured() && !!settings.drive?.enabled;
   const needBackup = !driveOn && sessions.length > 0 && (!settings.lastBackup || Date.now() - settings.lastBackup > 7 * 86400000);
@@ -91,41 +92,16 @@ export default function Home() {
         </Link>
       )}
 
-      {needSync && (
-        <div className="banner info">
-          <Icon name="upload" size={22} />
-          <div className="grow small">{L('Sauvegarde Google Drive à mettre à jour.', 'Google Drive backup needs updating.')}</div>
-          <button className="btn sm" disabled={syncing} onClick={async () => {
-            setSyncing(true);
-            try { await driveBackup(false); toast(L('Sauvegardé sur Google Drive', 'Saved to Google Drive')); }
-            catch { toast(L('Échec de la sauvegarde Drive', 'Drive backup failed')); }
-            finally { setSyncing(false); }
-          }}>{syncing ? '…' : L('Synchroniser', 'Sync')}</button>
-        </div>
-      )}
-
-      {needBackup && (
-        <div className="banner warn">
-          <div className="grow small">{settings.lastBackup ? L('Dernière sauvegarde il y a plus d\'une semaine.', 'Last backup was more than a week ago.') : L('Tes données ne sont que sur ce téléphone.', 'Your data is only on this phone.')}</div>
-          <button className="btn sm" onClick={async () => { try { await exportBackup(true); toast(L('Sauvegarde prête', 'Backup ready')); } catch { /* annulé */ } }}>{L('Sauvegarder', 'Back up')}</button>
-        </div>
-      )}
-
       {program && plan?.template ? (
         <section className="hero" aria-label={L('Séance du jour', 'Today\'s workout')}>
           <Cover ex={heroEx} />
           <div className="content">
             <div>
               <h2 className="title-xl">{tx(plan.template.name)}</h2>
-              <p className="state" style={{ marginTop: 6 }}>{plan.lateFrom ? L(`À rattraper, prévue ${wdName(plan.lateFrom)}`, `Catch-up, planned for ${wdName(plan.lateFrom)}`)
+              <p className="soft" style={{ marginTop: 4 }}>{plan.lateFrom ? L(`À rattraper, prévue ${wdName(plan.lateFrom)}`, `Catch-up, planned for ${wdName(plan.lateFrom)}`)
                 : plan.doneToday ? L(`Séance du jour faite. Prochaine : ${wdName(plan.nextWeekday)}`, `Done for today. Next: ${wdName(plan.nextWeekday)}`)
-                  : plan.rest ? L(`Repos aujourd'hui. Prochaine : ${wdName(plan.nextWeekday)}`, `Rest day. Next: ${wdName(plan.nextWeekday)}`) : L('Prévue aujourd\'hui', 'Planned for today')}</p>
-              <p className="small soft" style={{ marginTop: 4 }}>{plan.template.items.length} {L('exercices', 'exercises')}, {L('environ', 'about')} {plan.template.duration} min{L(' : ', ': ')}{plan.template.items.slice(0, 3).map((it) => (it.label ? tx(it.label) : exName(getEx(it.ex), lang)).toLowerCase()).join(', ')}{plan.template.items.length > 3 ? '…' : ''}</p>
-              {plan.lateFrom && plan.endWeekday && (
-                <p className="small soft" style={{ marginTop: 4 }}>{plan.endWeekday <= 7
-                  ? L(`Ta semaine se décale : dernière séance ${wdName(plan.endWeekday)}.`, `Your week shifts: last workout on ${wdName(plan.endWeekday)}.`)
-                  : L(`Il reste plus de séances que de jours : saute la moins importante ou reporte-la à lundi.`, `More workouts left than days: skip the least important one or move it to Monday.`)}</p>
-              )}
+                  : plan.rest ? L(`Repos aujourd'hui. Prochaine : ${wdName(plan.nextWeekday)}`, `Rest day. Next: ${wdName(plan.nextWeekday)}`)
+                    : L(`${plan.template.items.length} exercices, environ ${plan.template.duration} min`, `${plan.template.items.length} exercises, about ${plan.template.duration} min`)}</p>
             </div>
             <div className="row wrap">
               <button className={`btn lg ${plan.rest ? '' : 'primary'}`} style={{ flex: 1.4 }} onClick={() => start(plan.template, program.id)}>
@@ -213,13 +189,32 @@ export default function Home() {
           <div className="stat"><div className="v">{monthCount}</div><div className="l">{L('séances ce mois', 'workouts this month')}</div></div>
           <div className="stat"><div className="v">{fmtNum(weekVol / 1000, lang)} t</div><div className="l">{L('soulevées cette semaine', 'lifted this week')}</div></div>
           {avgKg ? (
-            <Link className="stat" to="/progres"><div className="v">{fmtNum(avgKg, lang)} kg</div><div className="l">{L('moyenne sur 7 jours', '7-day average')}</div></Link>
+            <Link className="stat" to="/progres"><div className="v">{fmtNum(avgKg, lang)} kg</div><div className="l">{L('poids moyen de la semaine', 'average weight this week')}</div></Link>
           ) : (
             <div className="stat"><div className="v">{fmtNum(monthKm, lang)} km</div><div className="l">{L('ce mois', 'this month')}</div></div>
           )}
         </div>
       </section>
 
+      {needSync && (
+        <div className="banner info">
+          <Icon name="upload" size={22} />
+          <div className="grow small">{L('Sauvegarde Google Drive à mettre à jour.', 'Google Drive backup needs updating.')}</div>
+          <button className="btn sm" disabled={syncing} onClick={async () => {
+            setSyncing(true);
+            try { await driveBackup(false); toast(L('Sauvegardé sur Google Drive', 'Saved to Google Drive')); }
+            catch { toast(L('Échec de la sauvegarde Drive', 'Drive backup failed')); }
+            finally { setSyncing(false); }
+          }}>{syncing ? '…' : L('Synchroniser', 'Sync')}</button>
+        </div>
+      )}
+
+      {needBackup && (
+        <div className="banner warn">
+          <div className="grow small">{settings.lastBackup ? L('Dernière sauvegarde il y a plus d\'une semaine.', 'Last backup was more than a week ago.') : L('Tes données ne sont que sur ce téléphone.', 'Your data is only on this phone.')}</div>
+          <button className="btn sm" onClick={async () => { try { await exportBackup(true); toast(L('Sauvegarde prête', 'Backup ready')); } catch { /* annulé */ } }}>{L('Sauvegarder', 'Back up')}</button>
+        </div>
+      )}
 
       <section className="col">
         <div className="row between">
@@ -229,10 +224,9 @@ export default function Home() {
         {sessions.length === 0 && <div className="empty small">{L('Tes séances apparaîtront ici.', 'Your workouts will show up here.')}</div>}
         <div className="list">
           {sessions.slice(-3).reverse().map((s) => {
-            const first = s.entries[0];
             return (
               <Link key={s.id} to={`/bilan/${s.id}`} className="card link" style={{ padding: 8 }}>
-                {first ? <Thumb ex={getEx(first.ex)} size={48} /> : <span className="thumb" style={{ width: 48, height: 48 }} />}
+                <SessionMap ids={s.entries.map((e) => e.ex)} size={48} />
                 <div className="grow">
                   <p className="h3 ellipsis">{sessionName(s)}</p>
                   <p className="xs muted">{fmtDay(s.start, lang)}{s.end ? ` · ${fmtMinutes(s.end - s.start, lang)}` : ''} · {s.entries.length} {L('exercices', 'exercises')}</p>
@@ -247,15 +241,20 @@ export default function Home() {
       {weekOpen && program && plan && (
         <Sheet onClose={() => setWeekOpen(false)}>
           <h2 className="h2">{L('Ma semaine', 'My week')}</h2>
-          <p className="xs muted">{tx(program.name)} · {L('touche une séance pour la faire maintenant', 'tap a workout to do it now')}</p>
+          <p className="small muted">{L('Touche une séance pour la faire maintenant.', 'Tap a workout to do it now.')}</p>
+          {plan.lateFrom && plan.endWeekday && (
+            <p className="small soft">{plan.endWeekday <= 7
+              ? L(`Ta semaine se décale : dernière séance ${wdName(plan.endWeekday)}.`, `Your week shifts: last workout on ${wdName(plan.endWeekday)}.`)
+              : L('Il reste plus de séances que de jours : saute la moins importante ou reporte-la à lundi.', 'More workouts left than days: skip the least important one or move it to Monday.')}</p>
+          )}
           <div className="list">
             {plan.slots.map((x, i) => {
               const t = getTemplate(x.templateId);
-              const tag = x.status === 'done' ? [L('Faite', 'Done'), 'accent'] : x.status === 'late' ? [L('En retard', 'Late'), 'orange'] : x.status === 'today' ? [L('Aujourd\'hui', 'Today'), 'cyan'] : [L('À venir', 'Upcoming'), 'plain'];
+              const tag = x.status === 'done' ? [L('Faite', 'Done'), 'plain'] : x.status === 'late' ? [L('En retard', 'Late'), 'orange'] : x.status === 'today' ? [L('Aujourd\'hui', 'Today'), 'cyan'] : [L('À venir', 'Upcoming'), 'plain'];
               return (
                 <button key={i} className="card link" style={{ border: 0, width: '100%', textAlign: 'left', padding: 10, opacity: x.status === 'done' ? 0.6 : 1 }} disabled={x.status === 'done' || !t}
                   onClick={() => { setWeekOpen(false); start(t, program.id); }}>
-                  {t?.items[0] ? <Thumb ex={getEx(t.items[0].ex)} size={44} /> : <span className="thumb" style={{ width: 44, height: 44 }} />}
+                  <SessionMap ids={t?.items.map((it) => it.ex) ?? []} size={44} />
                   <div className="grow"><p className="small" style={{ fontWeight: 600 }}>{t ? tx(t.name) : '?'}</p><p className="xs muted">{L('Prévue', 'Planned')} {wdName(x.weekday)}</p></div>
                   <span className={`tag ${tag[1]}`}>{tag[0]}</span>
                 </button>

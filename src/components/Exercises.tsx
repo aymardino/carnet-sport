@@ -86,7 +86,7 @@ export function ExercisePicker({ onClose, onPick, single }: { onClose: () => voi
         <div className="topbar">
           <button className="icon-btn" aria-label={L('Fermer', 'Close')} onClick={onClose}><Icon name="close" /></button>
           <div className="title">{L('Ajouter des exercices', 'Add exercises')}</div>
-          <button className="btn sm" onClick={() => setCreating(true)}>+ {L('Perso', 'Custom')}</button>
+          <button className="btn sm" onClick={() => setCreating(true)}>{L('Créer', 'Create')}</button>
         </div>
         <ExerciseFilters f={f} />
         <p className="xs muted">{f.filtered.length} {L('exercices', 'exercises')}</p>
@@ -99,7 +99,7 @@ export function ExercisePicker({ onClose, onPick, single }: { onClose: () => voi
             );
           })}
           {f.filtered.length > limit && <button className="btn ghost" onClick={() => setLimit((l) => l + 80)}>{L('Voir plus', 'Show more')}</button>}
-          {!f.filtered.length && <div className="empty">{L('Aucun exercice trouvé. Crée le tien avec « + Perso ».', 'No exercise found. Create yours with “+ Custom”.')}</div>}
+          {!f.filtered.length && <div className="empty">{L('Aucun exercice trouvé. Crée le tien avec « Créer ».', 'No exercise found. Add yours with “Create”.')}</div>}
         </div>
       </div>
       {!single && (

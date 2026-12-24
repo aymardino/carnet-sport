@@ -96,11 +96,11 @@ export default function TemplateDetail() {
                   <Thumb ex={ex} size={60} />
                   <div className="grow">
                     <p className="h3 clamp2">{it.label ? tx(it.label) : exName(ex, lang)}</p>
-                    <p className="xs muted" style={{ marginTop: 2 }}>{itemTarget(it, L)}{it.ss || prevSs ? <b className="accent"> · superset</b> : null}</p>
+                    <p className="xs muted" style={{ marginTop: 2 }}>{itemTarget(it, L)}{it.ss || prevSs ? <b className="soft"> · superset</b> : null}</p>
                   </div>
                 </div>
                 {last && <p className="xs soft">{L('Dernière fois', 'Last time')} : {doneSets(last).map((s) => fmtSet(s, ex, lang, it.time)).join(' · ')}</p>}
-                <p className="xs" style={{ color: sug.kind === 'up' ? 'var(--accent-text)' : 'var(--muted)', fontWeight: sug.kind === 'up' ? 600 : undefined }}>{sug.text}</p>
+                <p className="xs" style={{ color: sug.kind === 'up' ? 'var(--text)' : 'var(--muted)', fontWeight: sug.kind === 'up' ? 600 : undefined }}>{sug.text}</p>
                 {it.note && <p className="xs muted">{L('Note', 'Note')} : {tx(it.note)}</p>}
               </Link>
             );
