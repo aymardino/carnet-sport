@@ -77,6 +77,8 @@ Planches anatomiques : [react-native-body-highlighter](https://github.com/Hicham
 Photos et consignes en anglais : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense, voir `scripts/free-exercise-db.LICENSE`).
 Traductions françaises : `scripts/noms-fr.txt`. Pour régénérer `src/data/exercises.json` : `npm run data`.
 
+Recettes (`src/data/recipes.ts`) : calories calculées depuis les ingrédients. Photos d'illustration : Wikimedia Commons, auteur et licence dans `src/data/recipe-photos.ts` et sur chaque fiche.
+
 Produits du commerce : [Open Food Facts](https://world.openfoodfacts.org) (ODbL), interrogé directement depuis le téléphone. Aliments de base (`src/data/foods.ts`) : valeurs moyennes indicatives.
 
 ---

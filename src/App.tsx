@@ -28,6 +28,8 @@ const load = {
   AddFood: () => import('./pages/AddFood'),
   NutritionGoals: () => import('./pages/NutritionGoals'),
   MealPlan: () => import('./pages/MealPlan'),
+  Recipes: () => import('./pages/Recipes'),
+  RecipeDetail: () => import('./pages/Recipes').then((m) => ({ default: m.RecipeDetail })),
   AddWorkout: () => import('./pages/AddWorkout'),
 };
 const Library = lazy(load.Library);
@@ -46,6 +48,8 @@ const Nutrition = lazy(load.Nutrition);
 const AddFood = lazy(load.AddFood);
 const NutritionGoals = lazy(load.NutritionGoals);
 const MealPlan = lazy(load.MealPlan);
+const Recipes = lazy(load.Recipes);
+const RecipeDetail = lazy(load.RecipeDetail);
 const AddWorkout = lazy(load.AddWorkout);
 
 function Nav() {
@@ -160,6 +164,8 @@ export default function App() {
           <Route path="/nutrition/ajouter" element={<AddFood />} />
           <Route path="/nutrition/objectifs" element={<NutritionGoals />} />
           <Route path="/nutrition/plan" element={<MealPlan />} />
+          <Route path="/nutrition/recettes" element={<Recipes />} />
+          <Route path="/nutrition/recette/:id" element={<RecipeDetail />} />
           <Route path="*" element={<Home />} />
           </>}
         </Routes>

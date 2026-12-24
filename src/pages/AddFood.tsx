@@ -7,7 +7,7 @@ import { today } from '../lib/dates';
 import { norm } from '../lib/exercises';
 import { BASE_FOODS } from '../data/foods';
 import { MEALS, aiItemsToLogs, analyzePhoto, fmtKcal, foodName, mealLabel, mealNow, offByBarcode, offSearch, r1 } from '../lib/nutrition';
-import { AiError } from '../lib/ai';
+import { aiErrorText } from '../lib/ai';
 import { Icon, NumInput, Sheet, TopBar, toast } from '../components/ui';
 import { BarcodeScanner, QuantitySheet } from '../components/Nutri';
 import { compressImage } from '../components/Exercises';
@@ -114,8 +114,7 @@ export default function AddFood() {
       if (!res.items.length) toast(L('Aucun aliment reconnu sur la photo', 'No food recognised in the photo'));
       else setPhoto(res);
     } catch (e) {
-      const code = e instanceof AiError ? e.code : 'api';
-      toast(code === 'network' ? L('Pas de connexion', 'No connection') : code === 'auth' ? L('Clé API refusée', 'API key rejected') : L('Analyse impossible, réessaie', 'Analysis failed, try again'));
+      toast(aiErrorText(e, L));
     } finally {
       setAnalyzing(false);
     }

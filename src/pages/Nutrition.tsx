@@ -139,7 +139,8 @@ export default function Nutrition() {
       </section>
 
       <div className="list">
-        <Link to="/nutrition/plan" className="line"><span className="grow"><span className="h3">{L('Plan de repas', 'Meal plan')}</span><br /><span className="small muted">{L('Menus et liste de courses, avec le coach IA', 'Menus and shopping list, with the AI coach')}</span></span><Icon name="next" size={18} /></Link>
+        <Link to="/nutrition/recettes" className="line"><span className="grow"><span className="h3">{L('Recettes', 'Recipes')}</span><br /><span className="small muted">{L('60 plats avec photo, calories et préparation', '60 dishes with photo, calories and method')}</span></span><Icon name="next" size={18} /></Link>
+        <Link to="/nutrition/plan" className="line"><span className="grow"><span className="h3">{L('Plan de repas', 'Meal plan')}</span><br /><span className="small muted">{L('Menus et liste de courses, réglés sur tes objectifs', 'Menus and shopping list, set to your targets')}</span></span><Icon name="next" size={18} /></Link>
         <Link to="/nutrition/objectifs" className="line"><span className="grow"><span className="h3">{L('Mes objectifs', 'My targets')}</span><br /><span className="small muted">{t ? `${fmtKcal(t.kcal, lang)} kcal, ${t.p} g ${L('de protéines', 'protein')}` : L('À régler', 'Not set')}</span></span><Icon name="next" size={18} /></Link>
       </div>
 

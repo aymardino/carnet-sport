@@ -4,7 +4,7 @@ import type { Goal, Program, Template } from '../types';
 import { useStore } from '../lib/store';
 import { useL } from '../lib/i18n';
 import { exName, getEx, useAllExercises } from '../lib/exercises';
-import { AiError, generateProgram, type CoachForm } from '../lib/ai';
+import { aiErrorText, generateProgram, type CoachForm } from '../lib/ai';
 import { EQUIPMENT, GOALS, LEVELS, PLACES, WEEKDAYS } from '../lib/labels';
 import { isoDate, mondayOf } from '../lib/dates';
 import { itemTarget } from './TemplateDetail';
@@ -43,15 +43,7 @@ export default function Coach() {
     try {
       setResult(await generateProgram(f, all, lang));
     } catch (e) {
-      const code = e instanceof AiError ? e.code : 'api';
-      setErr({
-        nokey: L('Ajoute d\'abord ta clé API dans les Réglages.', 'Add your API key in Settings first.'),
-        auth: L('Clé API refusée. Vérifie-la dans les Réglages.', 'API key rejected. Check it in Settings.'),
-        quota: L('Trop de demandes ou crédit épuisé. Réessaie dans un moment.', 'Too many requests or out of credit. Try again in a moment.'),
-        network: L('Pas de connexion. Le coach IA a besoin d\'internet.', 'No connection. The AI coach needs internet.'),
-        format: L('La réponse n\'était pas exploitable. Relance la génération.', 'The answer could not be used. Please try again.'),
-        api: L('Erreur du service IA : ', 'AI service error: ') + (e instanceof Error ? e.message : '')
-      }[code]);
+      setErr(aiErrorText(e, L));
     } finally {
       setBusy(false);
     }

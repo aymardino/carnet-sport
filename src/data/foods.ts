@@ -35,6 +35,10 @@ const ROWS: Row[] = [
   ['corn_flakes', 'Corn flakes', 'Corn flakes', 378, 7, 84, 0.9, 3, '1 bol', '1 bowl', 40],
   ['muesli', 'Muesli', 'Muesli', 360, 10, 62, 6, 8, '1 bol', '1 bowl', 50],
   ['granola', 'Granola', 'Granola', 470, 10, 60, 20, 7, '1 bol', '1 bowl', 50],
+  ['lait_coco', 'Lait de coco', 'Coconut milk', 190, 2, 3, 19, 0, '1 petite brique', '1 small carton', 200],
+  ['parmesan', 'Parmesan', 'Parmesan', 400, 36, 0, 28, 0, '1 c. à soupe', '1 tbsp', 10],
+  ['raisins_secs', 'Raisins secs', 'Raisins', 299, 3.1, 72, 0.5, 4, '1 poignée', '1 handful', 30],
+  ['concentre_tomate', 'Concentré de tomate', 'Tomato paste', 82, 4.3, 13, 0.5, 4.1, '1 c. à soupe', '1 tbsp', 20],
   // Afrique, Antilles
   ['plantain', 'Banane plantain cuite à l\'eau', 'Plantain, boiled', 116, 0.8, 31, 0.2, 2.3, '1 plantain', '1 plantain', 180],
   ['alloco', 'Banane plantain frite (alloco)', 'Fried plantain', 250, 1, 35, 12, 2.3, '1 portion', '1 serving', 150],

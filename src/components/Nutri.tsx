@@ -4,6 +4,8 @@ import { uid, useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { tx } from '../lib/i18n';
 import { MEALS, foodName, fmtKcal, mealLabel, scale } from '../lib/nutrition';
+import { recipePhoto } from '../data/recipe-photos';
+import { recipeById } from '../lib/recipes';
 import { Icon, NumInput, Sheet, toast, useDialog } from './ui';
 
 /** Anneau des calories : mangées · restantes · objectif */
@@ -165,4 +167,13 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (code: string) => 
       </div>
     </div>
   );
+}
+
+/** Photo d'une recette (Wikimedia Commons) ; rien ne s'affiche si elle ne charge pas. */
+export function RecipeImg({ id, size, height }: { id?: string; size?: number; height?: number }) {
+  const [bad, setBad] = useState(false);
+  const photo = recipePhoto(recipeById(id)?.photo ?? id);
+  const box = size ? { width: size, height: size } : { width: '100%', height };
+  if (!photo || bad) return <span className="thumb" style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)' }}><Icon name="plate" size={size ? 20 : 32} /></span>;
+  return <span className="thumb" style={{ ...box, display: 'block' }}><img src={photo.url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(true)} /></span>;
 }

@@ -1,4 +1,4 @@
-import type { AiMealItem, BodyEntry, Food, FoodLog, Lang, Macros, MealKey, MealPlan, NutriProfile, PhaseKind } from '../types';
+import type { AiMeal, AiMealItem, BodyEntry, Food, FoodLog, Lang, Macros, MealKey, NutriProfile, PhaseKind } from '../types';
 import { useStore } from './store';
 import { getProgram } from './exercises';
 import { phaseAt } from './training';
@@ -235,7 +235,7 @@ Noms et note en ${lang === 'en' ? 'anglais' : 'français'}. La note (1 phrase) s
   const text = await askClaude(system, [
     { type: 'image', source: { type: 'base64', media_type: media, data } },
     { type: 'text', text: lang === 'en' ? 'Estimate this meal.' : 'Estime ce repas.' }
-  ], 1500);
+  ], 6000);
   const d = parseJson<{ items?: Partial<AiMealItem>[]; note?: string }>(text);
   return { items: (d.items ?? []).map(cleanItem).filter((i) => i.kcal > 0 || i.g > 0), note: String(d.note ?? '') };
 }
@@ -243,41 +243,60 @@ Noms et note en ${lang === 'en' ? 'anglais' : 'français'}. La note (1 phrase) s
 /* ---------- IA : plan de repas ---------- */
 export interface PlanDay { date: string; label: string; training: boolean; t: Targets }
 
-export async function generateMealPlan(n: NutriProfile, days: PlanDay[], lang: Lang): Promise<MealPlan> {
+const MAIN = ['poulet', 'poisson blanc', 'bœuf maigre', 'œufs et légumineuses', 'thon ou saumon', 'dinde', 'crevettes ou tofu'];
+
+/** Un jour de menu. photos : identifiants de recettes illustrées, le modèle indique la plus ressemblante. */
+async function generateDay(n: NutriProfile, day: PlanDay, i: number, total: number, photos: string[], avoid: string[], lang: Lang): Promise<{ meals: AiMeal[]; tips: string[] }> {
   const system = `Tu es diététicien du sport. Tu crées des menus simples, appétissants, réalistes et économiques, avec des aliments faciles à trouver en supermarché.
-Respecte strictement les préférences et contraintes alimentaires indiquées. Vise les objectifs de CHAQUE jour à ±5 %.
-Les jours, leur ordre et leur type (entraînement ou repos) sont imposés : ne les change pas, n'en ajoute pas, n'en invente pas.
-Réponds UNIQUEMENT en JSON :
-{"days":[{"meals":[{"meal":"petitdej"|"dejeuner"|"diner"|"collation","name":string,"items":[{"name":string,"g":number,"kcal":number,"p":number,"c":number,"f":number}]}]}],
- "shopping":[string],"tips":[string]}
-"days" contient exactement ${days.length} élément(s), dans l'ordre donné. Quantités en grammes (aliments cuits si c'est ainsi qu'on les pèse d'habitude, et précise « cuit » dans le nom). 3 à 4 repas par jour. Les jours d'entraînement, place plus de glucides autour de la séance. Liste de courses regroupée avec quantités totales. 2 à 4 conseils courts. Tout le texte en ${lang === 'en' ? 'anglais' : 'français'}.`;
-  const lines = days.map((d, i) => `Jour ${i + 1} — ${d.label} — ${d.training ? 'ENTRAÎNEMENT' : 'REPOS'} : ${d.t.kcal} kcal, protéines ${d.t.p} g, glucides ${d.t.c} g, lipides ${d.t.f} g.`).join('\n');
+Respecte strictement les préférences et contraintes alimentaires indiquées. Vise les objectifs du jour à ±5 %.
+Réponds UNIQUEMENT en JSON compact, sur une ligne :
+{"meals":[{"meal":"petitdej"|"dejeuner"|"diner"|"collation","name":string,"photo":string|null,"items":[{"name":string,"g":number,"kcal":number,"p":number,"c":number,"f":number}]}],"tips":[string]}
+Exactement 4 repas (un de chaque type), 2 à 6 aliments par repas. Quantités en grammes, aliments cuits si c'est ainsi qu'on les pèse d'habitude, et précise « cuit » dans le nom. "photo" : l'identifiant de la liste fournie si c'est quasiment le même plat, sinon null. Un seul conseil court dans "tips". Tout le texte en ${lang === 'en' ? 'anglais' : 'français'}.`;
   const prompt = `Profil : ${n.sexe}, ${n.age} ans, ${n.taille} cm, objectif ${n.goal}.
-Préférences et contraintes : ${n.prefs.trim() || 'aucune'}.
-Jours à planifier (${days.length}) :
-${lines}`;
-  const text = await askClaude(system, prompt, days.length > 3 ? 14000 : days.length > 1 ? 8000 : 4000);
-  const d = parseJson<{ days?: { meals?: { meal?: string; name?: string; items?: Partial<AiMealItem>[] }[] }[]; shopping?: string[]; tips?: string[] }>(text);
-  const plan: MealPlan = {
-    createdAt: Date.now(),
-    days: days.map((day, i) => ({
-      label: day.label, date: day.date, training: day.training,
-      meals: (d.days?.[i]?.meals ?? []).map((m) => ({
-        meal: (MEALS.includes(m.meal as MealKey) ? m.meal : 'collation') as MealKey,
-        name: String(m.name ?? ''),
-        items: (m.items ?? []).map(cleanItem)
-      }))
-    })).filter((x) => x.meals.length),
-    shopping: (d.shopping ?? []).map(String).slice(0, 60),
-    tips: (d.tips ?? []).map(String).slice(0, 6)
+Préférences et contraintes : ${n.prefs.trim() || 'aucune'}.${avoid.length ? `\nÀ exclure totalement : ${avoid.join(', ')}.` : ''}
+Jour : ${day.label}, ${day.training ? 'ENTRAÎNEMENT' : 'REPOS'}. Objectif : ${day.t.kcal} kcal, protéines ${day.t.p} g, glucides ${day.t.c} g, lipides ${day.t.f} g.
+${total > 1 ? `C'est le jour ${i + 1} sur ${total}, préparé séparément des autres. Pour varier la semaine, base le déjeuner sur : ${MAIN[i % 7]}, et le dîner sur : ${MAIN[(i + 3) % 7]} (si les contraintes le permettent, sinon choisis une alternative).` : ''}
+Identifiants de photos : ${photos.join(', ')}.`;
+  const d = parseJson<{ meals?: { meal?: string; name?: string; photo?: string | null; items?: Partial<AiMealItem>[] }[]; tips?: string[] }>(await askClaude(system, prompt, 8000));
+  const meals = (d.meals ?? []).map((m) => ({
+    meal: (MEALS.includes(m.meal as MealKey) ? m.meal : 'collation') as MealKey,
+    name: String(m.name ?? ''),
+    items: (m.items ?? []).map(cleanItem),
+    recipe: m.photo && photos.includes(m.photo) ? m.photo : undefined
+  })).filter((m) => m.items.length);
+  if (!meals.length) throw new AiError('format');
+  return { meals, tips: (d.tips ?? []).map(String).slice(0, 1) };
+}
+
+/** Menus par IA : une petite demande par jour, trois à la fois, avec un nouvel essai si l'une échoue.
+ *  onDay est appelé dès qu'un jour est prêt ; les jours réussis sont gardés même si un autre échoue. */
+export async function generateMealPlan(n: NutriProfile, days: PlanDay[], lang: Lang, photos: string[], avoid: string[],
+  onDay: (i: number, r: { meals: AiMeal[]; tips: string[] }) => void): Promise<{ failed: number[]; error?: unknown }> {
+  const queue = days.map((_, i) => i);
+  const failed: number[] = [];
+  let error: unknown;
+  let fatal = false;
+  const worker = async () => {
+    for (let i = queue.shift(); i !== undefined; i = queue.shift()) {
+      if (fatal) { failed.push(i); continue; }
+      for (let attempt = 0; ; attempt++) {
+        try { onDay(i, await generateDay(n, days[i], i, days.length, photos, avoid, lang)); break; } catch (e) {
+          error = e;
+          const code = e instanceof AiError ? e.code : 'api';
+          if (['nokey', 'auth', 'credit'].includes(code)) { fatal = true; failed.push(i); break; }
+          if (attempt >= 1) { failed.push(i); break; }
+          await new Promise((r) => setTimeout(r, code === 'quota' ? 6000 : 1000));
+        }
+      }
+    }
   };
-  if (!plan.days.length) throw new AiError('format');
-  return plan;
+  await Promise.all([worker(), worker(), worker()]);
+  return { failed: failed.sort((a, b) => a - b), error: failed.length ? error : undefined };
 }
 
 /** Transforme des éléments estimés (IA) en lignes du journal. */
 export const aiItemsToLogs = (items: AiMealItem[], date: string, meal: MealKey, id: () => string): FoodLog[] =>
-  items.map((i) => ({ id: id(), date, meal, name: i.name, g: i.g, m: { kcal: i.kcal, p: i.p, c: i.c, f: i.f }, source: 'ia' as const }));
+  items.map((i) => ({ id: id(), date, meal, name: i.name, g: i.g, m: { kcal: i.kcal, p: i.p, c: i.c, f: i.f }, source: (i.food ? 'base' : 'ia') as FoodLog['source'], foodId: i.food }));
 
 export const fmtKcal = (n: number, lang: Lang) => Math.round(n).toLocaleString(lang === 'en' ? 'en-GB' : 'fr-FR');
 export const dateFromIso = (s: string) => parseIso(s);

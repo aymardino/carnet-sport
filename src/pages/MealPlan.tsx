@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import type { AiMeal } from '../types';
+import { PHOTO_IDS } from '../data/recipe-photos';
 import { uid, useStore } from '../lib/store';
 import { useL } from '../lib/i18n';
 import { addDays, fmtDay, fmtLong, isoDate, parseIso, today } from '../lib/dates';
 import { getProgram } from '../lib/exercises';
-import { AiError } from '../lib/ai';
+import { aiErrorText } from '../lib/ai';
 import { aiItemsToLogs, computeTargets, dayContext, fmtKcal, generateMealPlan, mealLabel, refWeight, type PlanDay } from '../lib/nutrition';
+import { EXCLUDES, planFromRecipes, recipeById, shoppingList, swapMeal } from '../lib/recipes';
 import { Icon, TopBar, toast } from '../components/ui';
+import { RecipeImg } from '../components/Nutri';
+
+const total = (ms: AiMeal[], k: 'kcal' | 'p') => ms.reduce((a, m) => a + m.items.reduce((b, i) => b + i[k], 0), 0);
 
 export default function MealPlan() {
   const { L, lang, tx } = useL();
@@ -18,9 +24,11 @@ export default function MealPlan() {
   const plan = useStore((s) => s.mealPlan);
   const setPlan = useStore((s) => s.setMealPlan);
   const addLogs = useStore((s) => s.addLogs);
-  const [days, setDays] = useState(1);
-  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<'recettes' | 'ia'>('recettes');
+  const [days, setDays] = useState(3);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [err, setErr] = useState('');
+  const [retry, setRetry] = useState<PlanDay[]>([]);
   const [day, setDay] = useState(0);
   const [showShop, setShowShop] = useState(false);
   const [prefs, setPrefs] = useState(nutri?.prefs ?? '');
@@ -33,19 +41,17 @@ export default function MealPlan() {
   if (!nutri) {
     return (
       <div className="page no-nav">
-        <TopBar title={L('Plan de repas IA', 'AI meal plan')} />
-        <div className="empty">
-          <p className="small">{L('Calcule d\'abord tes objectifs : le plan s\'appuie dessus.', 'Set your targets first: the plan is built on them.')}</p>
-          <Link className="btn primary" to="/nutrition/objectifs">{L('Calculer mes objectifs', 'Set my targets')}</Link>
-        </div>
+        <TopBar title={L('Plan de repas', 'Meal plan')} />
+        <p className="soft">{L('Calcule d\'abord tes objectifs : le plan s\'appuie dessus.', 'Set your targets first: the plan is built on them.')}</p>
+        <Link className="btn primary" to="/nutrition/objectifs">{L('Calculer mes objectifs', 'Set my targets')}</Link>
       </div>
     );
   }
 
   const kg = refWeight(nutri, body);
   const perWeek = program?.perWeek ?? 4;
-  const train = computeTargets(nutri, kg, { training: true, perWeek, scheduled: true });
-  const rest = computeTargets(nutri, kg, { training: false, perWeek, scheduled: true });
+  const exclude = nutri.exclude ?? [];
+  const busy = !!progress;
   // les vrais jours à venir, avec entraînement ou repos selon ton programme (modifiable)
   const planDays: PlanDay[] = Array.from({ length: days }, (_, i) => {
     const d = addDays(new Date(), i);
@@ -55,98 +61,147 @@ export default function MealPlan() {
     return { date: iso, label: fmtLong(d, lang), training, t: computeTargets(nutri, kg, { ...ctx, training, perWeek }) };
   });
 
-  const generate = async () => {
-    if (!apiKey) { setErr(L('Ajoute ta clé API Anthropic dans les Réglages pour utiliser l\'IA.', 'Add your Anthropic API key in Settings to use AI.')); return; }
-    setErr(''); setBusy(true);
-    const n = { ...nutri, prefs };
-    if (prefs !== nutri.prefs) setNutri(n);
-    try {
-      const p = await generateMealPlan(n, planDays, lang);
-      setPlan(p); setDay(0);
-    } catch (e) {
-      const c = e instanceof AiError ? e.code : 'api';
-      setErr(c === 'network' ? L('Pas de connexion.', 'No connection.') : c === 'auth' ? L('Clé API refusée : vérifie-la dans les Réglages.', 'API key rejected: check it in Settings.') : L('La génération a échoué, réessaie.', 'Generation failed, try again.'));
-    } finally { setBusy(false); }
+  const fromRecipes = () => {
+    setErr(''); setRetry([]);
+    const p = planFromRecipes(planDays, exclude, lang);
+    if (!p) { setErr(L('Trop d\'aliments exclus : il ne reste pas assez de recettes. Retire une exclusion.', 'Too many foods excluded: not enough recipes left. Remove an exclusion.')); return; }
+    setPlan(p); setDay(0);
   };
 
-  const cur = plan?.days[day];
+  /** keep : jours déjà réussis à conserver (nouvel essai sur les seuls jours manquants). */
+  const fromAi = async (list: PlanDay[], keep: boolean) => {
+    if (!apiKey) { setErr(L('Ajoute ta clé API Anthropic dans les Réglages, ou utilise les recettes de l\'appli.', 'Add your Anthropic API key in Settings, or use the app\'s recipes.')); return; }
+    setErr(''); setRetry([]); setProgress({ done: 0, total: list.length });
+    const n = { ...nutri, prefs };
+    if (prefs !== nutri.prefs) setNutri(n);
+    let first = !keep;
+    const avoid = EXCLUDES.filter((e) => exclude.includes(e.id)).map((e) => e.fr.toLowerCase());
+    const res = await generateMealPlan(n, list, lang, PHOTO_IDS, avoid, (i, r) => {
+      // chaque jour est enregistré dès qu'il arrive
+      const cur = first ? null : useStore.getState().mealPlan;
+      first = false;
+      const all = [...(cur?.days ?? []).filter((d) => d.date !== list[i].date), { label: list[i].label, date: list[i].date, training: list[i].training, meals: r.meals }]
+        .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+      setPlan({ createdAt: Date.now(), days: all, source: 'ia', tips: [...new Set([...(cur?.tips ?? []), ...r.tips])].slice(0, 4), shopping: shoppingList(all.flatMap((d) => d.meals), lang) });
+      setProgress((p) => p && { ...p, done: p.done + 1 });
+    });
+    setProgress(null);
+    if (!keep) setDay(0);
+    if (res.failed.length) {
+      setRetry(res.failed.map((i) => list[i]));
+      setErr(aiErrorText(res.error, L));
+    }
+  };
+
+  const cur = plan?.days[Math.min(day, plan.days.length - 1)];
+  const curI = plan ? Math.min(day, plan.days.length - 1) : 0;
   const logDate = cur?.date && cur.date >= today() ? cur.date : today();
-  const dayKcal = cur ? cur.meals.reduce((a, m) => a + m.items.reduce((b, i) => b + i.kcal, 0), 0) : 0;
-  const dayP = cur ? cur.meals.reduce((a, m) => a + m.items.reduce((b, i) => b + i.p, 0), 0) : 0;
+  const replaceMeal = (k: number) => {
+    if (!plan || !cur) return;
+    const next = swapMeal(cur.meals[k], plan.days.flatMap((d) => d.meals.map((m) => m.recipe ?? '')), exclude, lang);
+    if (!next) { toast(L('Pas d\'autre recette pour ce repas', 'No other recipe for this meal')); return; }
+    const ds = plan.days.map((d, i) => (i === curI ? { ...d, meals: d.meals.map((m, j) => (j === k ? next : m)) } : d));
+    setPlan({ ...plan, days: ds, shopping: shoppingList(ds.flatMap((d) => d.meals), lang) });
+  };
 
   return (
     <div className="page no-nav">
-      <TopBar title={L('Plan de repas IA', 'AI meal plan')} />
+      <TopBar title={L('Plan de repas', 'Meal plan')} />
       <section className="col" style={{ gap: 14 }}>
-        <p className="small soft">{L(`Objectifs : ${fmtKcal(train.kcal, lang)} kcal les jours d'entraînement, ${fmtKcal(rest.kcal, lang)} kcal les jours de repos · ${train.p} g de protéines.`,
-          `Targets: ${fmtKcal(train.kcal, 'en')} kcal on training days, ${fmtKcal(rest.kcal, 'en')} kcal on rest days · ${train.p} g protein.`)}</p>
-        <label className="field"><span>{L('Tes préférences', 'Your preferences')}</span>
-          <textarea className="input" value={prefs} onChange={(e) => setPrefs(e.target.value)} placeholder={L('Ex. : halal, pas de poisson, cuisine ivoirienne, budget serré, je cuisine le dimanche…', 'E.g. halal, no fish, West African food, tight budget, I batch-cook on Sundays…')} /></label>
         <div className="seg">
-          {[1, 3, 7].map((n) => <button key={n} className={days === n ? 'on' : ''} onClick={() => setDays(n)}>{n === 1 ? L('1 jour', '1 day') : L(`${n} jours`, `${n} days`)}</button>)}
+          <button className={mode === 'recettes' ? 'on' : ''} aria-pressed={mode === 'recettes'} onClick={() => setMode('recettes')}>{L('Recettes de l\'appli', 'App recipes')}</button>
+          <button className={mode === 'ia' ? 'on' : ''} aria-pressed={mode === 'ia'} onClick={() => setMode('ia')}>{L('Coach IA', 'AI coach')}</button>
         </div>
-        <div className="col" style={{ gap: 6 }}>
-          <p className="xs muted">{scheduled ? L(`D'après ton programme « ${program ? tx(program.name) : ''} ». Touche un jour pour le changer.`, `From your program “${program ? tx(program.name) : ''}”. Tap a day to change it.`) : L('Touche un jour pour indiquer si tu t\'entraînes.', 'Tap a day to mark it as a training day.')}</p>
-          {planDays.map((d) => (
-            <button key={d.date} className="line" aria-pressed={d.training}
-              onClick={() => setOverride((o) => ({ ...o, [d.date]: !d.training }))}>
-              <span className="small grow" style={{ fontWeight: 600 }}>{(() => { const x = fmtDay(parseIso(d.date), lang); return x.charAt(0).toUpperCase() + x.slice(1); })()}</span>
-              <span className="row" style={{ gap: 8 }}>
-                <span className="xs muted num" style={{ whiteSpace: 'nowrap' }}>{fmtKcal(d.t.kcal, lang)} kcal</span>
-                <span className={`tag ${d.training ? 'accent' : ''}`}>{d.training ? L('Entraînement', 'Training') : L('Repos', 'Rest')}</span>
-              </span>
-            </button>
-          ))}
+        <p className="small soft">{mode === 'recettes'
+          ? L('L\'appli choisit des recettes et règle les quantités sur tes objectifs. C\'est immédiat, gratuit et sans connexion.', 'The app picks recipes and sets the quantities to your targets. Instant, free and offline.')
+          : L('Le coach invente des menus selon tes envies. Il prépare chaque jour séparément et consomme ta clé API.', 'The coach makes up menus from your wishes. It prepares each day separately and uses your API key.')}</p>
+        <div className="field"><span>{L('À éviter', 'Avoid')}</span>
+          <div className="chips wrap">{EXCLUDES.map((e) => {
+            const on = exclude.includes(e.id);
+            return <button key={e.id} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setNutri({ ...nutri, exclude: on ? exclude.filter((x) => x !== e.id) : [...exclude, e.id] })}>{lang === 'en' ? e.en : e.fr}</button>;
+          })}</div></div>
+        {mode === 'ia' && (
+          <label className="field"><span>{L('Tes envies et contraintes', 'Your wishes and constraints')}</span>
+            <textarea className="input" value={prefs} onChange={(e) => setPrefs(e.target.value)} placeholder={L('Ex. : halal, cuisine ivoirienne, budget serré, je cuisine le dimanche…', 'E.g. halal, West African food, tight budget, I batch-cook on Sundays…')} /></label>
+        )}
+        <div className="seg">
+          {[1, 3, 7].map((n) => <button key={n} className={days === n ? 'on' : ''} aria-pressed={days === n} onClick={() => setDays(n)}>{n === 1 ? L('1 jour', '1 day') : L(`${n} jours`, `${n} days`)}</button>)}
         </div>
-        <button className="btn primary lg block" disabled={busy} onClick={() => void generate()}>
-          {busy ? L('Préparation des menus…', 'Planning your meals…') : plan ? L('Refaire un plan', 'Make a new plan') : L('Préparer mes menus', 'Plan my meals')}
+        <details>
+          <summary className="row between" style={{ minHeight: 44 }}><span className="small">{L('Entraînement ou repos', 'Training or rest')} : <span className="muted">{L(`${planDays.filter((d) => d.training).length} sur ${days}`, `${planDays.filter((d) => d.training).length} of ${days}`)} {L('jours d\'entraînement', 'training days')}</span></span><Icon name="down" size={18} /></summary>
+          <p className="xs muted">{scheduled ? L(`D'après ton programme « ${program ? tx(program.name) : ''} ». Touche un jour pour le changer.`, `From your program “${program ? tx(program.name) : ''}”. Tap a day to change it.`) : L('Touche un jour pour indiquer si tu t\'entraînes.', 'Tap a day to set whether you train.')}</p>
+          <div className="list" style={{ marginTop: 8 }}>
+            {planDays.map((d) => (
+              <button key={d.date} className="line" aria-pressed={d.training} onClick={() => setOverride((o) => ({ ...o, [d.date]: !d.training }))}>
+                <span className="small grow" style={{ fontWeight: 600 }}>{(() => { const x = fmtDay(parseIso(d.date), lang); return x.charAt(0).toUpperCase() + x.slice(1); })()}</span>
+                <span className="xs muted num">{fmtKcal(d.t.kcal, lang)} kcal</span>
+                <span className={`tag ${d.training ? 'accent' : 'plain'}`}>{d.training ? L('Entraînement', 'Training') : L('Repos', 'Rest')}</span>
+              </button>
+            ))}
+          </div>
+        </details>
+        <button className="btn primary lg block" disabled={busy} onClick={() => (mode === 'recettes' ? fromRecipes() : void fromAi(planDays, false))}>
+          {progress ? L(`Préparation : ${progress.done} jour${progress.done > 1 ? 's' : ''} sur ${progress.total}`, `Preparing: ${progress.done} of ${progress.total} days`)
+            : plan ? L('Composer un nouveau plan', 'Make a new plan') : L('Composer mes menus', 'Make my menus')}
         </button>
-        {busy && <p className="xs muted">{days > 1 ? L('Compte 30 à 60 secondes pour plusieurs jours.', 'Allow 30–60 seconds for several days.') : L('Environ 15 secondes.', 'About 15 seconds.')}</p>}
-        {err && <p className="small" style={{ color: 'var(--red)' }}>{err}</p>}
+        {progress && <div className="progress"><div style={{ width: `${Math.max(4, (100 * progress.done) / progress.total)}%` }} /></div>}
+        {progress && <p className="xs muted">{L('Garde l\'appli ouverte. Les jours s\'affichent dès qu\'ils sont prêts.', 'Keep the app open. Days show up as soon as they are ready.')}</p>}
+        {err && <p className="small" role="alert" style={{ color: 'var(--red)' }}>{err}</p>}
+        {retry.length > 0 && !busy && <button className="btn block" onClick={() => void fromAi(retry, retry.length < days)}>{L(retry.length > 1 ? `Réessayer les ${retry.length} jours manquants` : 'Réessayer le jour manquant', retry.length > 1 ? `Retry the ${retry.length} missing days` : 'Retry the missing day')}</button>}
       </section>
 
       {plan && cur && (
         <>
           {plan.days.length > 1 && (
-            <div className="chips">{plan.days.map((d, i) => <button key={i} className={`chip ${day === i ? 'on' : ''}`} onClick={() => setDay(i)}>{d.label || L(`Jour ${i + 1}`, `Day ${i + 1}`)}</button>)}</div>
+            <div className="chips">{plan.days.map((d, i) => <button key={d.date ?? i} className={`chip ${curI === i ? 'on' : ''}`} aria-pressed={curI === i} onClick={() => setDay(i)}>{d.date ? fmtDay(parseIso(d.date), lang) : d.label}</button>)}</div>
           )}
-          <div className="row between"><h2 className="h2">{cur.label || L('Ton menu', 'Your menu')}{cur.training != null && <span className={`tag ${cur.training ? 'accent' : ''}`} style={{ marginLeft: 8, verticalAlign: 'middle' }}>{cur.training ? L('Entraînement', 'Training') : L('Repos', 'Rest')}</span>}</h2><span className="small muted num">{fmtKcal(dayKcal, lang)} kcal · P {Math.round(dayP)} g</span></div>
+          <div>
+            <h2 className="h2">{cur.label || L('Ton menu', 'Your menu')}</h2>
+            <p className="small muted num" style={{ marginTop: 4 }}>{cur.training != null && `${cur.training ? L('Entraînement', 'Training') : L('Repos', 'Rest')}, `}{fmtKcal(total(cur.meals, 'kcal'), lang)} kcal, {Math.round(total(cur.meals, 'p'))} g {L('de protéines', 'protein')}</p>
+          </div>
           <div className="list">
             {cur.meals.map((m, k) => {
-              const kcal = m.items.reduce((a, i) => a + i.kcal, 0);
+              const known = !!m.items[0]?.food && !!recipeById(m.recipe);
               return (
-                <div key={k} className="card col" style={{ gap: 8 }}>
-                  <div className="row between">
-                    <div><p className="h3">{m.name}</p><p className="small muted">{mealLabel(m.meal, lang)}</p></div>
-                    <span className="small num" style={{ fontWeight: 700 }}>{fmtKcal(kcal, lang)}</span>
+                <div key={k} className="card col">
+                  <div className="row top" style={{ gap: 12 }}>
+                    <RecipeImg key={m.recipe} id={m.recipe} size={92} />
+                    <div className="grow">
+                      <p className="h3">{m.name}</p>
+                      <p className="small muted num">{mealLabel(m.meal, lang)}, {fmtKcal(m.items.reduce((a, i) => a + i.kcal, 0), lang)} kcal</p>
+                      {known && <Link to={`/nutrition/recette/${m.recipe}?repas=${m.meal}`} className="btn text tap">{L('Voir la recette', 'See the recipe')}</Link>}
+                    </div>
                   </div>
-                  {m.items.map((i, j) => <p key={j} className="xs soft">{i.name}, {Math.round(i.g)} g <span className="muted">({fmtKcal(i.kcal, lang)} kcal)</span></p>)}
-                  <button className="btn sm" onClick={() => {
-                    addLogs(aiItemsToLogs(m.items, logDate, m.meal, () => uid('f_')));
-                    toast(logDate === today() ? L(`Ajouté au journal du jour (${mealLabel(m.meal, lang).toLowerCase()})`, `Added to today's diary (${mealLabel(m.meal, 'en').toLowerCase()})`)
-                      : L(`Ajouté au journal du ${fmtLong(parseIso(logDate), lang).toLowerCase()}`, `Added to the diary for ${fmtLong(parseIso(logDate), 'en')}`));
-                  }}><Icon name="plus" size={16} />{logDate === today() ? L('Je mange ça aujourd\'hui', 'I\'m eating this today') : L('Ajouter au journal de ce jour', 'Add to that day\'s diary')}</button>
+                  <p className="small soft">{m.items.map((i) => (i.food === 'b_oeuf' ? `${Math.round(i.g / 55)} ${L(i.g > 55 ? 'œufs' : 'œuf', i.g > 55 ? 'eggs' : 'egg')}` : `${i.name.toLowerCase()} ${Math.round(i.g)} g`)).join(', ')}</p>
+                  <div className="row">
+                    <button className="btn sm" style={{ flex: 1.4 }} onClick={() => {
+                      addLogs(aiItemsToLogs(m.items, logDate, m.meal, () => uid('f_')));
+                      toast(logDate === today() ? L('Ajouté au journal du jour', 'Added to today\'s diary') : L(`Ajouté au journal du ${fmtLong(parseIso(logDate), lang).toLowerCase()}`, `Added to the diary for ${fmtLong(parseIso(logDate), 'en')}`));
+                    }}>{logDate === today() ? L('Je mange ça aujourd\'hui', 'I\'m eating this today') : L('Ajouter à ce jour', 'Add to that day')}</button>
+                    <button className="btn sm" style={{ flex: 1 }} disabled={busy} onClick={() => replaceMeal(k)}>{L('Autre plat', 'Other dish')}</button>
+                  </div>
                 </div>
               );
             })}
           </div>
           {plan.tips.length > 0 && (
-            <section className="card col">
+            <section className="col">
               <h2 className="h2">{L('Conseils', 'Tips')}</h2>
               {plan.tips.map((t, i) => <p key={i} className="small soft">{t}</p>)}
             </section>
           )}
           {plan.shopping.length > 0 && (
-            <section className="card col">
-              <button className="row between" style={{ background: 'none', border: 0, padding: 0, width: '100%' }} onClick={() => setShowShop((x) => !x)}>
-                <span className="row"><span className="h3">{L('Liste de courses', 'Shopping list')}</span></span>
+            <section className="col">
+              <button className="row between" style={{ background: 'none', border: 0, padding: 0, width: '100%' }} aria-expanded={showShop} onClick={() => setShowShop((x) => !x)}>
+                <span className="h2">{L('Liste de courses', 'Shopping list')}</span>
                 <Icon name={showShop ? 'up' : 'down'} size={18} />
               </button>
               {showShop && (
                 <>
-                  {plan.shopping.map((s, i) => <label key={i} className="row small" style={{ gap: 10 }}><input type="checkbox" /> <span>{s}</span></label>)}
-                  <button className="btn sm" onClick={() => {
-                    const text = plan.shopping.map((s) => `• ${s}`).join('\n');
+                  <p className="xs muted">{L(`Pour ${plan.days.length} jour${plan.days.length > 1 ? 's' : ''}. Épices, sel et condiments en plus.`, `For ${plan.days.length} day${plan.days.length > 1 ? 's' : ''}. Spices, salt and condiments not included.`)}</p>
+                  <div className="list">{plan.shopping.map((s) => <label key={s} className="line" style={{ minHeight: 44 }}><input type="checkbox" style={{ width: 20, height: 20, accentColor: 'var(--accent)' }} /> <span>{s}</span></label>)}</div>
+                  <button className="btn" onClick={() => {
+                    const text = plan.shopping.map((s) => `- ${s}`).join('\n');
                     if (navigator.share) void navigator.share({ title: L('Liste de courses', 'Shopping list'), text }).catch(() => undefined);
                     else void navigator.clipboard?.writeText(text).then(() => toast(L('Liste copiée', 'List copied')));
                   }}><Icon name="share" size={16} />{L('Partager la liste', 'Share the list')}</button>

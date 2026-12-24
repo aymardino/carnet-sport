@@ -72,10 +72,13 @@ interface AiPlan {
 }
 
 export class AiError extends Error {
-  constructor(public code: 'nokey' | 'auth' | 'quota' | 'network' | 'format' | 'api', msg?: string) { super(msg ?? code); }
+  constructor(public code: 'nokey' | 'auth' | 'credit' | 'quota' | 'network' | 'long' | 'format' | 'api', msg?: string) { super(msg ?? code); }
 }
 
-export async function askClaude(system: string, prompt: string | unknown[], maxTokens = 8000): Promise<string> {
+/** Demande au modèle, en flux : la connexion reste vivante pendant toute la réponse.
+ *  Le modèle réfléchit avant de répondre et cette réflexion compte dans maxTokens : on règle l'effort,
+ *  et on signale clairement une réponse coupée au lieu d'essayer de la lire. */
+export async function askClaude(system: string, prompt: string | unknown[], maxTokens = 8000, effort: 'low' | 'medium' = 'low'): Promise<string> {
   const st = useStore.getState().settings;
   if (!st.apiKey) throw new AiError('nokey');
   let res: Response;
@@ -88,16 +91,58 @@ export async function askClaude(system: string, prompt: string | unknown[], maxT
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true'
       },
-      body: JSON.stringify({ model: st.model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }] })
+      body: JSON.stringify({ model: st.model, max_tokens: maxTokens, stream: true, output_config: { effort }, system, messages: [{ role: 'user', content: prompt }] })
     });
   } catch {
     throw new AiError('network');
   }
-  if (res.status === 401 || res.status === 403) throw new AiError('auth');
-  if (res.status === 429 || res.status === 529) throw new AiError('quota');
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new AiError('api', data?.error?.message ?? String(res.status));
-  return (data?.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
+  if (!res.ok) {
+    const msg = String((await res.json().catch(() => null))?.error?.message ?? res.status);
+    if (/credit balance/i.test(msg)) throw new AiError('credit', msg);
+    if (res.status === 401 || res.status === 403) throw new AiError('auth', msg);
+    if (res.status === 429 || res.status === 529) throw new AiError('quota', msg);
+    throw new AiError('api', msg);
+  }
+  let text = '';
+  let stop = '';
+  const onEvent = (line: string) => {
+    if (!line.startsWith('data:')) return;
+    let e: { type?: string; delta?: { type?: string; text?: string; stop_reason?: string }; error?: { type?: string; message?: string } };
+    try { e = JSON.parse(line.slice(5)); } catch { return; }
+    if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') text += e.delta.text ?? '';
+    else if (e.type === 'message_delta' && e.delta?.stop_reason) stop = e.delta.stop_reason;
+    else if (e.type === 'error') throw new AiError(e.error?.type === 'overloaded_error' ? 'quota' : 'api', e.error?.message);
+  };
+  const reader = res.body!.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    let r: ReadableStreamReadResult<Uint8Array>;
+    try { r = await reader.read(); } catch { throw new AiError('network'); }
+    buf += dec.decode(r.value, { stream: !r.done });
+    const lines = buf.split('\n');
+    buf = r.done ? '' : lines.pop()!;
+    lines.forEach(onEvent);
+    if (r.done) break;
+  }
+  if (stop === 'max_tokens') throw new AiError('long');
+  if (!stop) throw new AiError('network');
+  return text;
+}
+
+/** Message clair pour chaque cause d'échec. */
+export function aiErrorText(e: unknown, L: (fr: string, en: string) => string): string {
+  const x = e instanceof AiError ? e : new AiError('api');
+  return {
+    nokey: L('Ajoute d\'abord ta clé API dans les Réglages.', 'Add your API key in Settings first.'),
+    auth: L('Clé API refusée. Vérifie-la dans les Réglages.', 'API key rejected. Check it in Settings.'),
+    credit: L('Ton compte Anthropic n\'a plus de crédit. Recharge-le sur console.anthropic.com.', 'Your Anthropic account is out of credit. Top it up at console.anthropic.com.'),
+    quota: L('Le service est saturé ou tu as fait trop de demandes. Réessaie dans une minute.', 'The service is busy or you made too many requests. Try again in a minute.'),
+    network: L('La connexion a été coupée. Garde l\'appli ouverte à l\'écran et réessaie.', 'The connection dropped. Keep the app open on screen and try again.'),
+    long: L('La réponse était trop longue et a été coupée. Réessaie.', 'The answer was too long and got cut off. Try again.'),
+    format: L('La réponse reçue est illisible. Réessaie.', 'The answer could not be read. Try again.'),
+    api: L('Erreur du service', 'Service error') + (x.message && x.message !== 'api' ? ` : ${x.message.slice(0, 140)}` : '.')
+  }[x.code];
 }
 
 function parsePlan(text: string): AiPlan {
@@ -120,7 +165,7 @@ const clamp = (n: unknown, lo: number, hi: number, d: number) => {
 export async function generateProgram(form: CoachForm, all: Ex[], lang: Lang): Promise<{ program: Program; templates: Template[] }> {
   const catalog = catalogFor(form, all);
   const known = new Set(all.map((e) => e.id));
-  const text = await askClaude(SYSTEM(lang), userPrompt(form, catalog, lang));
+  const text = await askClaude(SYSTEM(lang), userPrompt(form, catalog, lang), 32000, 'medium');
   const plan = parsePlan(text);
   if (!Array.isArray(plan.sessions) || !plan.sessions.length) throw new AiError('format');
   const now = Date.now();

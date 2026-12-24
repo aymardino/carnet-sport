@@ -275,6 +275,8 @@ export interface NutriProfile {
   /** ajustement cumulé du coach (kcal) */
   adjust: number;
   prefs: string;
+  /** familles d'aliments à éviter dans les menus */
+  exclude?: string[];
   /** lundi de la dernière revue hebdo (AAAA-MM-JJ) */
   lastReview?: string;
   /** répartition des macros : automatique (g/kg) ou en pourcentages des calories */
@@ -288,11 +290,13 @@ export interface NutriProfile {
   autoAdjust?: boolean;
 }
 
-export interface AiMealItem { name: string; g: number; kcal: number; p: number; c: number; f: number }
-export interface AiMeal { meal: MealKey; name: string; items: AiMealItem[] }
+/** food : identifiant d'un aliment de base quand le plat vient des recettes */
+export interface AiMealItem { food?: string; name: string; g: number; kcal: number; p: number; c: number; f: number }
+export interface AiMeal { meal: MealKey; name: string; items: AiMealItem[]; recipe?: string }
 export interface MealPlan {
   createdAt: number;
   days: { label: string; meals: AiMeal[]; date?: string; training?: boolean }[];
   shopping: string[];
   tips: string[];
+  source?: 'recettes' | 'ia';
 }

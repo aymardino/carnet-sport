@@ -286,6 +286,9 @@ textarea.input { min-height: 88px; padding: 11px 13px; resize: vertical; }
 .zone { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 0; background: var(--card); border-radius: var(--r-card); box-shadow: var(--edge); font-size: 14px; font-weight: 600; }
 .zone:active { background: var(--card2); }
 
+.recipes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+.recipes a { min-width: 0; }
+
 details > summary { cursor: pointer; list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--soft); }

@@ -37,6 +37,12 @@ export default defineConfig({
         importScripts: ['sw-notif.js'],
         runtimeCaching: [
           {
+            // Photos des recettes (Wikimedia Commons)
+            urlPattern: ({ url }) => url.hostname === 'thumb.wikimedia.org' || url.hostname === 'upload.wikimedia.org',
+            handler: 'CacheFirst',
+            options: { cacheName: 'photos-recettes', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 180 }, cacheableResponse: { statuses: [0, 200] } }
+          },
+          {
             urlPattern: ({ url }) => url.pathname.endsWith('.woff2'),
             handler: 'CacheFirst',
             options: { cacheName: 'polices', expiration: { maxEntries: 12 } }
