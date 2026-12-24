@@ -39,7 +39,7 @@ export default function Coach() {
   const run = async () => {
     setErr('');
     setBusy(true);
-    setSettings({ profile: { sexe: f.sexe || undefined, age: f.age || undefined, taille: f.taille || undefined, poids: f.poids || undefined } });
+    setSettings({ profile: { ...useStore.getState().settings.profile, sexe: f.sexe || undefined, age: f.age || undefined, taille: f.taille || undefined, poids: f.poids || undefined } });
     try {
       setResult(await generateProgram(f, all, lang));
     } catch (e) {

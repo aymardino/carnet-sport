@@ -134,7 +134,7 @@ export default function App() {
   }, []);
   const ready = useLibraryReady();
   const prenom = useStore((s) => s.settings.profile.prenom);
-  if (!prenom) return <><Onboarding /><ToastHost /></>;
+  if (prenom == null) return <><Onboarding /><ToastHost /></>;
   return (
     <HashRouter>
       <ScrollTop />
