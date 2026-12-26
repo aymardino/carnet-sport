@@ -76,9 +76,9 @@ Le style par défaut est **Sport** (noir et orange). Les trois autres apparences
 
 ## Colors
 
-- **Braise** (`--accent`) : ce qu'on peut faire maintenant, c'est-à-dire l'action principale, la prochaine série à valider, l'onglet et la semaine en cours. Texte noir dessus, jamais blanc.
+- **Braise** (`--accent`) : ce qu'on peut faire maintenant, c'est-à-dire l'action principale, l'onglet et la semaine en cours. Texte noir dessus, jamais blanc.
 - **Braise texte** (`--accent-text`) : la même couleur quand elle sert de texte sur le fond.
-- **Encre** (`--text`, `--muted`) : ce qui est fait ou choisi. Une séance faite est grisée avec une coche, jamais en braise.
+- **Encre** (`--text`, `--muted`) : ce qui est fait ou choisi. Une séance faite est grisée avec une coche, jamais en braise. Seule exception, la coche d'une série : pleine en braise quand la série est faite, grise sinon. Ne pas s'en servir pour montrer la prochaine série, on la croit déjà faite.
 - **Valeur proposée** (`--dim`) : charges et reps suggérées, exemples dans les champs. Contraste d'au moins 4,5:1 sur toutes les surfaces.
 - **Retard** (`--orange`) : uniquement une séance à rattraper ou un dépassement.
 
@@ -106,7 +106,7 @@ Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes s�
 - **Panneaux** (`Sheet`, `useDialog`) : Échap ferme, le focus reste dedans puis revient d'où il vient, le titre sert de nom.
 - **Planche anatomique** (`MuscleMap`) : montre le muscle travaillé. Elle remplace les icônes génériques.
 - **Vignettes** : une séance montre ses muscles (`SessionMap`), un exercice ou un programme montre une photo.
-- **Écran de séance** : l'exécution animée en grand, en haut, puis le nom complet et les séries. « Comment faire » ouvre les consignes. Pendant le repos, la barre du bas affiche le temps et la prochaine série dans la même taille, sans cacher le tableau.
+- **Écran de séance** : l'exécution animée en grand, en haut, puis le nom complet et les séries. « Comment faire » ouvre les consignes. Pendant le repos, la barre du bas affiche le temps et la prochaine série dans la même taille. Rien ne défile tout seul quand on coche : les lignes ne bougent pas sous le doigt.
 - **Bilan** : exercice par exercice, comparé à la dernière fois, puis la prochaine séance. Pas de pourcentage global.
 - **Réglages** : une page par sujet, avec la valeur actuelle sous chaque ligne.
 - **Photo de séance** : la photo d'abord, le texte dessous. Jamais de texte sur une photo.

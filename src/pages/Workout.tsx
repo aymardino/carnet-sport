@@ -64,13 +64,6 @@ export default function Workout() {
     chipsRef.current?.querySelector('[data-on="1"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [cur]);
 
-  // au début du repos, la prochaine série reste visible au-dessus de la barre
-  const resting = !!active?.restEnd;
-  const doneHere = active?.entries[cur]?.sets.filter((x) => x.done).length ?? 0;
-  useEffect(() => {
-    if (resting) document.querySelector('.setrow.is-next')?.scrollIntoView({ block: 'nearest' });
-  }, [resting, cur, doneHere]);
-
   if (!active) {
     return (
       <div className="page no-nav">
@@ -131,7 +124,12 @@ export default function Workout() {
     const e = active.entries[i];
     const st = e.sets[j];
     const ex = getEx(e.ex);
-    if (st.done) { patchSet(i, j, { done: false }); return; }
+    if (st.done) {
+      // série annulée : le repos qu'elle avait lancé s'arrête aussi
+      patchSet(i, j, { done: false });
+      update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }));
+      return;
+    }
     const time = e.target?.time || ex.mode === 'duree';
     const fill: Partial<SetLog> = { done: true };
     if (ex.mode === 'cardio') {
@@ -264,7 +262,6 @@ export default function Workout() {
         const pdc = ex.mode === 'pdc';
         const prevSs = cur > 0 && active.entries[cur - 1].ss;
         const allDone = entry.sets.length > 0 && entry.sets.every((s) => s.done);
-        const nextIdx = entry.sets.findIndex((x) => !x.done);
         const cols = [...(cardio ? ['min', 'km'] : time ? ['+ kg', 's'] : [pdc ? '+ kg' : 'kg', L('reps', 'reps')]), L('Effort', 'Effort')];
         return (
           <section className="col" style={{ gap: 14 }}>
@@ -293,7 +290,7 @@ export default function Workout() {
                 const ph = entry.hint;
                 const phReps = ph?.reps?.[j];
                 return (
-                  <div key={j} className={`setrow ${st.done ? 'is-done' : j === nextIdx ? 'is-next' : ''}`}>
+                  <div key={j} className={`setrow ${st.done ? 'is-done' : ''}`}>
                     <span className="n">{j + 1}</span>
                     <span className="prev ellipsis">{ph?.prev?.[j] ?? '—'}</span>
                     {cardio ? (
@@ -404,7 +401,7 @@ export default function Workout() {
           <div className="row" style={{ gap: 8 }}>
             <button className="btn sm" style={{ flex: 1 }} onClick={() => update((s) => ({ ...s, restEnd: Math.max(Date.now() + 1000, (s.restEnd ?? 0) - 15000) }))}>−15 s</button>
             <button className="btn sm" style={{ flex: 1 }} onClick={() => update((s) => ({ ...s, restEnd: (s.restEnd ?? Date.now()) + 15000, restTotal: (s.restTotal ?? 0) + 15 }))}>+15 s</button>
-            <button className="btn sm" style={{ flex: 1.2 }} onClick={() => update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }))}>{L('Passer le repos', 'Skip rest')}</button>
+            <button className="btn sm" style={{ flex: 1.2 }} onClick={() => update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }))}>{L('Passer', 'Skip')}</button>
           </div>
         </div>
       )}
