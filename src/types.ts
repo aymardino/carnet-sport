@@ -209,6 +209,8 @@ export interface Settings {
   catchUp?: boolean;
   /** apparence de l'appli */
   look?: string;
+  /** version de l'apparence par défaut déjà appliquée */
+  lookV?: number;
   /** la question des notifications a déjà été posée */
   notifAsked?: boolean;
   profile: Profile;

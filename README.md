@@ -20,7 +20,7 @@ Forge — suivi de séances de sport, gratuit, sans compte : **tes données rest
   - **Glucides selon les séances** : plus de glucides les jours d'entraînement, moins les jours de repos, même total sur la semaine. Pendant une « pause régime » du programme, les calories passent au maintien.
   - **Objectif auto selon la pesée** : chaque lundi, le coach compare ta moyenne de poids des deux semaines précédentes à ton rythme visé et propose ±120 kcal.
   - **Photo du repas (IA)** et **plan de repas IA** avec liste de courses, selon tes préférences (halal, végétarien, cuisine africaine, budget…), avec ta clé API.
-- **4 apparences** (Réglages → Profil et apparence) : Sport (noir et orange, par défaut), Classique, Clair, Carnet.
+- **4 apparences** (Réglages → Profil et apparence) : Clair (blanc et bleu, par défaut), Sport, Classique, Carnet.
 - **Hors ligne** et installable sur l'écran d'accueil (PWA). Français / anglais.
 
 ## Tes données
@@ -74,7 +74,7 @@ Règles de design : voir [DESIGN.md](DESIGN.md).
 
 Planches anatomiques : [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), licence MIT (texte dans `src/data/body.ts`).
 
-Consignes en français (`src/data/instructions-fr.ts`, 161 exercices) : rédigées pour Forge. Photos et consignes en anglais : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense, voir `scripts/free-exercise-db.LICENSE`).
+Consignes en français (`src/data/instructions-fr.ts`, 161 exercices) : rédigées pour Forge. Photos détourées dans `public/ex/` (voir `scripts/detourage.py`). Photos d'origine et consignes en anglais : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense, voir `scripts/free-exercise-db.LICENSE`).
 Traductions françaises : `scripts/noms-fr.txt`. Pour régénérer `src/data/exercises.json` : `npm run data`.
 
 Recettes (`src/data/recipes.ts`) : calories calculées depuis les ingrédients. Photos d'illustration : Wikimedia Commons, auteur et licence dans `src/data/recipe-photos.ts` et sur chaque fiche.

@@ -46,7 +46,7 @@ export function useAllExercises(): Exercise[] {
 const CDN = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/';
 const RAW = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 export const photoUrls = (e: Exercise, n = 0): string[] =>
-  e.photo ? [e.photo] : e.img > n ? [`${CDN}${e.id}/${n}.jpg`, `${RAW}${e.id}/${n}.jpg`] : [];
+  e.photo ? [e.photo] : e.img > n ? [`./ex/${e.id}_${n}.webp`, `${CDN}${e.id}/${n}.jpg`, `${RAW}${e.id}/${n}.jpg`] : [];
 
 export const youtubeUrl = (e: Exercise, lang: Lang) => {
   if (e.video) return e.video;

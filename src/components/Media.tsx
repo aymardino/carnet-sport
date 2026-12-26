@@ -62,7 +62,7 @@ export function Cover({ ex }: { ex: Exercise }) {
   const [failed, setFailed] = useState(false);
   const srcs = photoUrls(ex, 0);
   if (!srcs.length || failed) return null;
-  return <div className="cover-img" aria-hidden="true"><Img srcs={srcs} alt="" onFail={() => setFailed(true)} /></div>;
+  return <div className={`cover-img ${ex.photo ? '' : 'exo'}`} aria-hidden="true"><Img srcs={srcs} alt="" onFail={() => setFailed(true)} /></div>;
 }
 
 /** Vignette carrée : photo de l'exercice, sinon carte des muscles. */
@@ -71,7 +71,7 @@ export function Thumb({ ex, size = 56 }: { ex: Exercise; size?: number }) {
   const srcs = photoUrls(ex, 0);
   if (!srcs.length || failed) return <MuscleMap p={ex.p} s={ex.s} size={size} cardio={ex.mode === 'cardio'} />;
   return (
-    <div className="thumb" style={{ width: size, height: size }}>
+    <div className={`thumb ${ex.photo ? '' : 'exo'}`} style={{ width: size, height: size }}>
       <Img srcs={srcs} alt="" onFail={() => setFailed(true)} />
     </div>
   );
@@ -99,7 +99,7 @@ export function Demo({ ex, label }: { ex: Exercise; label?: string }) {
     );
   }
   return (
-    <button className="media" style={{ border: 0, padding: 0, width: '100%', display: 'block' }} onClick={() => setPlaying((p) => !p)}
+    <button className={`media ${ex.photo ? '' : 'exo'}`} style={{ border: 0, padding: 0, width: '100%', display: 'block' }} onClick={() => setPlaying((p) => !p)}
       aria-label={playing ? 'Pause' : 'Lecture'}>
       <div style={{ position: 'absolute', inset: 0, opacity: frame === 0 ? 1 : 0, transition: 'opacity .25s' }}>
         <Img srcs={srcs0} alt={label ?? ex.fr} onFail={() => setFailed(true)} />
@@ -109,7 +109,7 @@ export function Demo({ ex, label }: { ex: Exercise; label?: string }) {
           <Img srcs={photoUrls(ex, 1)} alt="" onFail={() => undefined} />
         </div>
       )}
-      {two && <span className="badge"><Icon name={playing ? 'pause' : 'play'} size={16} /></span>}
+      {two && !playing && <span className="badge"><Icon name={playing ? 'pause' : 'play'} size={16} /></span>}
     </button>
   );
 }

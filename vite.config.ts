@@ -49,7 +49,7 @@ export default defineConfig({
           },
           {
             // Photos des exercices (free-exercise-db) : gardées en cache pour l'usage hors ligne.
-            urlPattern: ({ url }) => url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'raw.githubusercontent.com',
+            urlPattern: ({ url }) => url.pathname.includes('/ex/') || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'raw.githubusercontent.com',
             handler: 'CacheFirst',
             options: {
               cacheName: 'photos-exercices',

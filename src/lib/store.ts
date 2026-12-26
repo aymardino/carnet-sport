@@ -16,6 +16,8 @@ export const detectLang = (): Lang =>
   typeof navigator !== 'undefined' && !navigator.language?.toLowerCase().startsWith('fr') ? 'en' : 'fr';
 
 export const DEFAULT_SETTINGS: Settings = {
+  look: 'clair',
+  lookV: 2,
   lang: detectLang(),
   accent: '#C6F432',
   rest: 120,
@@ -149,7 +151,10 @@ export const useStore = create<Data & Actions>()(
       storage: createJSONStorage(() => idbStorage),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Data>;
-        return { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) } };
+        const settings = { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) };
+        // nouvelle apparence claire : appliquée une fois, on peut ensuite en changer dans les réglages
+        if (p.settings && p.settings.lookV !== 2) { settings.look = 'clair'; settings.lookV = 2; }
+        return { ...current, ...p, settings };
       }
     }
   )

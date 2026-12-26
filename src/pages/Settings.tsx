@@ -32,7 +32,7 @@ export default function Settings() {
 
   const looks: Record<string, string> = { classique: L('classique', 'classic'), sport: 'sport', clair: L('clair', 'light'), carnet: L('carnet', 'notebook') };
   const sections: { id: string; title: string; now: string }[] = [
-    { id: 'profil', title: L('Profil et apparence', 'Profile and look'), now: `${st.profile.prenom ?? ''}, ${lang === 'fr' ? 'français' : 'English'}, ${L('style', 'look')} ${looks[st.look ?? 'sport']}` },
+    { id: 'profil', title: L('Profil et apparence', 'Profile and look'), now: `${st.profile.prenom ?? ''}, ${lang === 'fr' ? 'français' : 'English'}, ${L('style', 'look')} ${looks[st.look ?? 'clair']}` },
     { id: 'seances', title: L('Séances', 'Workouts'), now: `${L('Repos', 'Rest')} ${fmtSec(st.rest)}, ${st.catchUp !== false ? L('rattrapage activé', 'catch-up on') : L('rattrapage désactivé', 'catch-up off')}` },
     { id: 'sauvegarde', title: L('Sauvegarde', 'Backup'), now: driveOn ? `Google Drive, ${st.drive?.lastSync ? fmtDay(st.drive.lastSync, lang) : L('jamais synchronisé', 'never synced')}` : st.lastBackup ? `${L('Fichier du', 'File from')} ${fmtDay(st.lastBackup, lang)}` : L('Aucune sauvegarde', 'No backup yet') },
     { id: 'coach', title: L('Coach IA', 'AI coach'), now: st.apiKey ? L('Clé enregistrée sur ce téléphone', 'Key saved on this phone') : L('Il manque ta clé API', 'Your API key is missing') }
@@ -85,7 +85,7 @@ export default function Settings() {
             ['sport', L('Sport', 'Sport'), L('noir et orange', 'black and orange'), '#0a0a0b', '#ff5b2e'],
             ['clair', L('Clair', 'Light'), L('blanc et bleu', 'white and blue'), '#f3f3f1', '#2350e0'],
             ['carnet', L('Carnet', 'Notebook'), L('papier et rouge', 'paper and red'), '#eef1f0', '#b3202c']] as const).map(([id, name, sub, bg, ac]) => {
-            const on = (st.look ?? 'sport') === id;
+            const on = (st.look ?? 'clair') === id;
             return (
               <button key={id} className="card row" aria-pressed={on} onClick={() => set({ look: id })}
                 style={{ border: 0, textAlign: 'left', padding: 10, gap: 10, minWidth: 0, boxShadow: on ? 'inset 0 0 0 2px var(--accent)' : undefined }}>

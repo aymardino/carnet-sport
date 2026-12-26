@@ -250,7 +250,7 @@ export default function Home() {
           <div className="list">
             {plan.slots.map((x, i) => {
               const t = getTemplate(x.templateId);
-              const tag = x.status === 'done' ? [L('Faite', 'Done'), 'plain'] : x.status === 'late' ? [L('En retard', 'Late'), 'orange'] : x.status === 'today' ? [L('Aujourd\'hui', 'Today'), 'cyan'] : [L('À venir', 'Upcoming'), 'plain'];
+              const tag = x.status === 'done' ? [L('Faite', 'Done'), 'accent'] : x.status === 'late' ? [L('En retard', 'Late'), 'orange'] : x.status === 'today' ? [L('Aujourd\'hui', 'Today'), 'cyan'] : [L('À venir', 'Upcoming'), 'plain'];
               return (
                 <button key={i} className="card link" style={{ border: 0, width: '100%', textAlign: 'left', padding: 10, opacity: x.status === 'done' ? 0.6 : 1 }} disabled={x.status === 'done' || !t}
                   onClick={() => { setWeekOpen(false); start(t, program.id); }}>

@@ -117,7 +117,7 @@ export default function App() {
   const look = useStore((s) => s.settings.look);
   useEffect(() => {
     const q = new URLSearchParams(location.search).get('look');
-    const l = q ?? look ?? 'sport';
+    const l = q ?? look ?? 'clair';
     const el = document.documentElement;
     el.dataset.look = l;
     if (l === 'classique') el.style.setProperty('--accent', accent); else el.style.removeProperty('--accent');

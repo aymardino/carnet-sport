@@ -72,13 +72,13 @@ components:
 
 Forge se lit debout, en salle, téléphone dans une main. L'écran donne d'abord ce qu'il faut faire maintenant : la séance, la charge, le nombre de reps. Le reste est une liste.
 
-Le style par défaut est **Sport** (noir et orange). Les trois autres apparences, Classique, Clair et Carnet, gardent exactement les mêmes composants : elles changent seulement les valeurs des variables CSS, en haut de `src/styles.css`.
+Le style par défaut est **Clair** : fond blanc, un seul bleu, blocs gris très pâles. Les autres apparences, Sport, Classique et Carnet, gardent exactement les mêmes composants : elles changent seulement les valeurs des variables CSS, en haut de `src/styles.css`.
 
 ## Colors
 
 - **Braise** (`--accent`) : ce qu'on peut faire maintenant, c'est-à-dire l'action principale, l'onglet et la semaine en cours. Texte noir dessus, jamais blanc.
 - **Braise texte** (`--accent-text`) : la même couleur quand elle sert de texte sur le fond.
-- **Encre** (`--text`, `--muted`) : ce qui est fait ou choisi. Une séance faite est grisée avec une coche, jamais en braise. Seule exception, la coche d'une série : pleine en braise quand la série est faite, grise sinon. Ne pas s'en servir pour montrer la prochaine série, on la croit déjà faite.
+- **Fait = en couleur** : une série, un exercice d'échauffement, une étape ou un jour terminé passe en `--accent` ou sur fond `--ok`. L'étape où l'on est est en encre (`--text`).
 - **Valeur proposée** (`--dim`) : charges et reps suggérées, exemples dans les champs. Contraste d'au moins 4,5:1 sur toutes les surfaces.
 - **Retard** (`--orange`) : uniquement une séance à rattraper ou un dépassement.
 
@@ -90,7 +90,7 @@ Barlow Condensed pour les titres et les chiffres, Barlow pour le reste. Seuls le
 
 ## Layout
 
-Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes séparées par un filet, sans boîte autour. Les chiffres clés tiennent dans une seule bande (`.stats`).
+Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes séparées par un filet, dans un bloc arrondi. Les chiffres clés tiennent dans une seule bande (`.stats`).
 
 ## Elevation & Depth
 
@@ -98,7 +98,7 @@ Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes s�
 
 ## Shapes
 
-6 px pour les cartes et commandes, 4 px pour les vignettes en Sport. Chaque apparence a ses propres rayons.
+16 px pour les blocs, 12 px pour les commandes, 10 px pour les vignettes, en Clair et en Sport. Chaque apparence a ses propres rayons.
 
 ## Components
 
@@ -106,7 +106,9 @@ Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes s�
 - **Panneaux** (`Sheet`, `useDialog`) : Échap ferme, le focus reste dedans puis revient d'où il vient, le titre sert de nom.
 - **Planche anatomique** (`MuscleMap`) : montre le muscle travaillé. Elle remplace les icônes génériques.
 - **Vignettes** : une séance montre ses muscles (`SessionMap`), un exercice ou un programme montre une photo.
-- **Écran de séance** : l'exécution animée en grand, en haut, puis le nom complet et les séries. « Comment faire » ouvre les consignes. Pendant le repos, la barre du bas affiche le temps et la prochaine série dans la même taille. Rien ne défile tout seul quand on coche : les lignes ne bougent pas sous le doigt.
+- **Écran d'exercice**, de haut en bas : étapes numérotées, exécution sur fond blanc avec le muscle en couleur, nom, charge conseillée, trois repères ronds (reps, repos, séries), une seule ligne de saisie, historique. Pas de phrase d'explication. Les actions rares sont dans les trois boutons à droite de l'image.
+- **Le repos se lit dans l'anneau du milieu**, qu'on touche pour le lancer ou le passer. Rien ne recouvre l'écran, rien ne défile tout seul quand on valide : les éléments ne bougent pas sous le doigt.
+- **Photos d'exercices** (`public/ex/`) : personne et matériel détourés, en gris sur blanc. Fabriquées par `scripts/detourage.py` à partir de free-exercise-db.
 - **Bilan** : exercice par exercice, comparé à la dernière fois, puis la prochaine séance. Pas de pourcentage global.
 - **Réglages** : une page par sujet, avec la valeur actuelle sous chaque ligne.
 - **Photo de séance** : la photo d'abord, le texte dessous. Jamais de texte sur une photo.
@@ -119,6 +121,6 @@ Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes s�
 - Faire : écrire « charge max estimée », « effort sur 10 », pas « 1RM » ni « RPE ».
 - Ne pas faire : petit titre au-dessus d'un titre, étiquette en capitales, tiret long entre deux mots.
 - Ne pas faire : icône d'étincelles ou icône dans un carré coloré pour décorer une ligne.
-- Ne pas faire : anneau de progression, sauf les calories du jour.
+- Ne pas faire : anneau de progression ailleurs que sur l'écran d'exercice et les calories du jour.
 - Ne pas faire : phrases de motivation toutes faites.
 - Ne pas faire : couleur écrite en dur dans un écran. Passer par une variable.

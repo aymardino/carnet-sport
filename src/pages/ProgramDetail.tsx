@@ -149,7 +149,7 @@ export default function ProgramDetail() {
                   <p className={`h3 clamp2 ${st === 'done' ? 'muted' : ''}`}>{tx(t.name)}</p>
                   <p className="small muted" style={{ marginTop: 2 }}>{next && <b className="soft">{st === 'late' ? L('À rattraper. ', 'To catch up. ') : L('Prochaine. ', 'Next. ')}</b>}{day}, {last ? `${L('faite le', 'done on')} ${fmtDay(last.start, lang)}` : L(`environ ${t.duration} min`, `about ${t.duration} min`)}</p>
                 </div>
-                {st === 'done' && <Icon name="check" size={18} className="muted" />}
+                {st === 'done' && <Icon name="check" size={20} stroke={3} className="accent" />}
               </Link>
             );
           })}
