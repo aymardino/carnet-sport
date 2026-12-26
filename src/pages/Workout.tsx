@@ -78,6 +78,7 @@ export default function Workout() {
   const setCur = (i: number) => { setEdit(null); setNoteOpen(false); update((s) => ({ ...s, cur: i })); };
   const finishIdx = active.entries.length;
   const entry: EntryLog | undefined = cur >= 0 && cur < finishIdx ? active.entries[cur] : undefined;
+  const totalSets = active.entries.reduce((n, e) => n + e.sets.length, 0);
   const doneCount = sessionSets(active);
 
   const patchEntry = (i: number, fn: (e: EntryLog) => EntryLog) =>
@@ -187,6 +188,10 @@ export default function Workout() {
         </div>
       )}
 
+      <div className="col tight">
+        <div className="row between xs muted"><span>{cur < 0 ? L('Échauffement', 'Warm-up') : cur < finishIdx ? `${L('Exercice', 'Exercise')} ${cur + 1} / ${finishIdx}` : L('Fin de séance', 'Wrap-up')}</span><span>{doneCount} / {totalSets} {L('séries', 'sets')}</span></div>
+        <div className="progress"><div style={{ width: `${totalSets ? (100 * doneCount) / totalSets : 0}%` }} /></div>
+      </div>
       <div className="chips" ref={chipsRef}>
         {hasWarmup && <button data-on={cur === -1 ? 1 : 0} className={`chip ${cur === -1 ? 'on' : ''}`} onClick={() => setCur(-1)}>{L('Échauffement', 'Warm-up')}</button>}
         {active.entries.map((e, i) => {
@@ -212,7 +217,7 @@ export default function Workout() {
               const key = `${i}`;
               const on = active.warmupDone.includes(key);
               return (
-                <div key={i} className="card link" style={{ padding: 8 }}>
+                <div key={i} className={`card link ${on ? 'is-ok' : ''}`} style={{ padding: 8 }}>
                   <button className="row grow" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', gap: 12 }}
                     onClick={() => update((s) => ({ ...s, warmupDone: on ? s.warmupDone.filter((x) => x !== key) : [...s.warmupDone, key] }))}>
                     <Thumb ex={ex} size={52} />
@@ -260,7 +265,7 @@ export default function Workout() {
             {entry.swappedFrom && (
               <p className="small muted" style={{ marginTop: -8 }}>{L('Remplace', 'Replaces')} {entry.swappedFrom.label ?? exName(getEx(entry.swappedFrom.ex), lang)}. <button className="linkish" onClick={() => { setEdit(null); swapTo(entry.swappedFrom!.ex); }}>{L('Revenir', 'Go back')}</button></p>
             )}
-            {entry.suggestion && !allDone && <p className="small soft">{entry.suggestion}</p>}
+            {entry.suggestion && !entry.sets.some((x) => x.done) && <p className="small soft">{entry.suggestion}</p>}
 
             {st ? (
               <div className="logbox">
@@ -301,7 +306,7 @@ export default function Workout() {
               <div className="loghist">
                 {entry.sets.some((x) => x.done) && <p className="small muted">{L('Aujourd\'hui', 'Today')}</p>}
                 {entry.sets.map((x, k) => x.done && (
-                  <button key={k} className={`logline ${edit === k ? 'on' : ''}`} aria-label={L(`Corriger la série ${k + 1}`, `Edit set ${k + 1}`)} onClick={() => setEdit(edit === k ? null : k)}>
+                  <button key={k} className={`logline ok ${edit === k ? 'on' : ''}`} aria-label={L(`Corriger la série ${k + 1}`, `Edit set ${k + 1}`)} onClick={() => setEdit(edit === k ? null : k)}>
                     <Icon name="check" size={16} stroke={3} />
                     <b className="num grow">{fmtSet(x, ex, lang, time).replace(' × ', ' kg × ')}</b>
                     {x.rpe != null && <span className="small muted">{L('effort', 'effort')} {fmtNum(x.rpe, lang)}</span>}
