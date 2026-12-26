@@ -31,6 +31,9 @@ const num = (v: string) => {
   return v.trim() === '' || !Number.isFinite(x) ? undefined : x;
 };
 
+/** Nom raccourci pour les onglets : coupé entre deux mots, jamais au milieu. */
+const shortName = (name: string) => (name.length <= 24 ? name : `${name.slice(0, 24).replace(/\s+\S*$/, '')}…`);
+
 export default function Workout() {
   const { L, tx, lang } = useL();
   const nav = useNavigate();
@@ -60,6 +63,13 @@ export default function Workout() {
   useEffect(() => {
     chipsRef.current?.querySelector('[data-on="1"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [cur]);
+
+  // au début du repos, la prochaine série reste visible au-dessus de la barre
+  const resting = !!active?.restEnd;
+  const doneHere = active?.entries[cur]?.sets.filter((x) => x.done).length ?? 0;
+  useEffect(() => {
+    if (resting) document.querySelector('.setrow.is-next')?.scrollIntoView({ block: 'nearest' });
+  }, [resting, cur, doneHere]);
 
   if (!active) {
     return (
@@ -211,7 +221,7 @@ export default function Workout() {
           const done = e.sets.length > 0 && e.sets.every((s) => s.done);
           return (
             <button key={i} data-on={cur === i ? 1 : 0} className={`chip ${cur === i ? 'on' : ''} ${done ? 'done' : ''}`} onClick={() => setCur(i)}>
-              {done && <Icon name="check" size={14} stroke={3} />}{i + 1}. {(e.label ?? exName(getEx(e.ex), lang)).slice(0, 22)}
+              {done && <Icon name="check" size={14} stroke={3} />}{i + 1}. {shortName(e.label ?? exName(getEx(e.ex), lang))}
             </button>
           );
         })}
@@ -258,10 +268,10 @@ export default function Workout() {
         const cols = [...(cardio ? ['min', 'km'] : time ? ['+ kg', 's'] : [pdc ? '+ kg' : 'kg', L('reps', 'reps')]), L('Effort', 'Effort')];
         return (
           <section className="col" style={{ gap: 14 }}>
-            <div className="row" style={{ gap: 12 }}>
-              <button className="photo-btn" aria-label={L(`Voir le mouvement : ${exName(ex, lang)}`, `See the movement: ${exName(ex, lang)}`)} onClick={() => setHowto(true)}><Thumb ex={ex} size={68} /></button>
+            <Demo key={ex.id} ex={ex} label={exName(ex, lang)} />
+            <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
               <div className="grow">
-                <h1 className="title-xl clamp2">{entry.label ?? exName(ex, lang)}</h1>
+                <h1 className="title-xl">{entry.label ?? exName(ex, lang)}</h1>
                 <p className="small muted" style={{ marginTop: 2 }}>
                   {entry.target ? `${entry.target.sets} × ${entry.target.min === entry.target.max ? entry.target.max : `${entry.target.min}-${entry.target.max}`}${time ? ' s' : cardio ? ' min' : ''}, ${L('repos', 'rest')} ${fmtSec(entry.target.rest)}` : L('Exercice ajouté', 'Added exercise')}
                 </p>
@@ -325,8 +335,9 @@ export default function Workout() {
             {entry.tip && <p className="small soft">{L('Consigne', 'Cue')} : {entry.tip}</p>}
 
             <div className="row wrap" style={{ gap: 8 }}>
-              {!cardio && <button className="btn sm" onClick={() => setAlts(true)}>{L('Machine prise ?', 'Machine taken?')}</button>}
-              {!cardio && !time && !quickOpen && <button className="btn sm" onClick={() => setQuickOpen(true)}>{L('Tout noter d\'un coup', 'Log all sets at once')}</button>}
+              <button className="btn sm" style={{ flex: '1 1 40%' }} onClick={() => setHowto(true)}>{L('Comment faire', 'How to do it')}</button>
+              {!cardio && <button className="btn sm" style={{ flex: '1 1 40%' }} onClick={() => setAlts(true)}>{L('Machine prise ?', 'Machine taken?')}</button>}
+              {!cardio && !time && !quickOpen && <button className="btn sm" style={{ flex: '1 1 40%' }} onClick={() => setQuickOpen(true)}>{L('Tout noter d\'un coup', 'Log all sets at once')}</button>}
             </div>
             {quickOpen && (
               <div className="row">

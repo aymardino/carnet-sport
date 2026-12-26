@@ -106,7 +106,7 @@ Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes s�
 - **Panneaux** (`Sheet`, `useDialog`) : Échap ferme, le focus reste dedans puis revient d'où il vient, le titre sert de nom.
 - **Planche anatomique** (`MuscleMap`) : montre le muscle travaillé. Elle remplace les icônes génériques.
 - **Vignettes** : une séance montre ses muscles (`SessionMap`), un exercice ou un programme montre une photo.
-- **Écran de séance** : les séries en premier. La photo est une vignette, un appui ouvre le mouvement et les consignes. Pendant le repos, la barre du bas affiche le temps et la prochaine série dans la même taille, sans cacher le tableau.
+- **Écran de séance** : l'exécution animée en grand, en haut, puis le nom complet et les séries. « Comment faire » ouvre les consignes. Pendant le repos, la barre du bas affiche le temps et la prochaine série dans la même taille, sans cacher le tableau.
 - **Bilan** : exercice par exercice, comparé à la dernière fois, puis la prochaine séance. Pas de pourcentage global.
 - **Réglages** : une page par sujet, avec la valeur actuelle sous chaque ligne.
 - **Photo de séance** : la photo d'abord, le texte dessous. Jamais de texte sur une photo.
