@@ -4,8 +4,8 @@ import type { EntryLog, PlannedEntry, Session, SetLog } from '../types';
 import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { exName, exSteps, getEx, youtubeUrl } from '../lib/exercises';
-import { fmtDuration, fmtSec } from '../lib/dates';
-import { fmtSet, freeEntry, nextSet, parseQuick, sessionName, sessionSets } from '../lib/training';
+import { fmtDay, fmtDuration, fmtSec } from '../lib/dates';
+import { fmtSet, freeEntry, doneSets, plannedKg, sessionName, sessionSets } from '../lib/training';
 import { driveAuto } from '../lib/drive';
 import { askNotif, notifSupported, unlockAudio } from '../lib/restAlarm';
 import { Icon, NumInput, Sheet, toast } from '../components/ui';
@@ -46,11 +46,11 @@ export default function Workout() {
   const setSettings = useStore((s) => s.setSettings);
   const [, tick] = useState(0);
   const [picker, setPicker] = useState<null | 'add' | 'replace'>(null);
-  const [quick, setQuick] = useState('');
+  const [edit, setEdit] = useState<number | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [alts, setAlts] = useState(false);
   const [howto, setHowto] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(false);
   const chipsRef = useRef<HTMLDivElement>(null);
   useWakeLock();
   useEffect(() => {
@@ -75,10 +75,9 @@ export default function Workout() {
     );
   }
 
-  const setCur = (i: number) => { setQuick(''); setQuickOpen(false); update((s) => ({ ...s, cur: i })); };
+  const setCur = (i: number) => { setEdit(null); setNoteOpen(false); update((s) => ({ ...s, cur: i })); };
   const finishIdx = active.entries.length;
   const entry: EntryLog | undefined = cur >= 0 && cur < finishIdx ? active.entries[cur] : undefined;
-  const totalSets = active.entries.reduce((n, e) => n + e.sets.length, 0);
   const doneCount = sessionSets(active);
 
   const patchEntry = (i: number, fn: (e: EntryLog) => EntryLog) =>
@@ -138,7 +137,8 @@ export default function Workout() {
       if (st.sec == null) fill.sec = e.hint?.reps?.[j] ?? e.target?.max ?? 30;
     } else {
       if (st.reps == null) fill.reps = e.hint?.reps?.[j] ?? e.target?.max ?? 10;
-      if (st.kg == null && e.hint?.kg) fill.kg = e.hint.kg;
+      const kg = plannedKg(e, j);
+      if (st.kg == null && kg) fill.kg = kg;
     }
     patchSet(i, j, fill);
     const remaining = e.sets.filter((x, k) => !x.done && k !== j).length;
@@ -153,25 +153,6 @@ export default function Workout() {
     else if (!remaining) toast(L('Exercice terminé', 'Exercise done'));
   };
 
-  const applyQuick = () => {
-    if (!entry) return;
-    const parsed = parseQuick(quick);
-    if (!parsed.length) { toast(L('Format : 80 x 6, 80 x 5…', 'Format: 80 x 6, 80 x 5…')); return; }
-    patchEntry(cur, (e) => {
-      const sets = e.sets.slice();
-      let k = sets.findIndex((s) => !s.done);
-      if (k < 0) k = sets.length;
-      for (const p of parsed) {
-        sets[k] = { ...(sets[k] ?? {}), ...p, done: true };
-        k++;
-      }
-      return { ...e, sets };
-    });
-    setQuick('');
-    setQuickOpen(false);
-    startRest(entry.target?.rest ?? settings.rest);
-  };
-
   const finishWorkout = () => {
     const unfinished = active.entries.some((e) => e.sets.some((s) => !s.done));
     if (!doneCount && !window.confirm(L('Aucune série validée. Enregistrer quand même ?', 'No sets logged. Save anyway?'))) return;
@@ -184,12 +165,10 @@ export default function Workout() {
     }
   };
 
-  // prochaine série à faire : ce qu'on prépare pendant le repos
-  const upcoming = nextSet(active, cur);
   const restLeft = active.restEnd ? Math.max(0, Math.ceil((active.restEnd - Date.now()) / 1000)) : 0;
 
   return (
-    <div className="page no-nav" style={{ paddingBottom: active.restEnd ? 220 : 40 }} onPointerDown={unlockAudio}>
+    <div className="page no-nav" style={{ paddingBottom: active.restEnd ? 120 : 40 }} onPointerDown={unlockAudio}>
       <div className="topbar">
         <button className="icon-btn" aria-label={L('Accueil (la séance continue)', 'Home (workout keeps running)')} onClick={() => nav('/')}><Icon name="back" /></button>
         <div className="title">
@@ -207,11 +186,6 @@ export default function Workout() {
           <button className="btn sm" onClick={() => setSettings({ notifAsked: true })} aria-label={L('Plus tard', 'Later')}><Icon name="close" size={14} /></button>
         </div>
       )}
-
-      <div className="col tight">
-        <div className="row between xs muted"><span>{cur < 0 ? L('Échauffement', 'Warm-up') : cur < finishIdx ? `${L('Exercice', 'Exercise')} ${cur + 1} / ${finishIdx}` : L('Fin de séance', 'Wrap-up')}</span><span>{doneCount} / {totalSets} {L('séries', 'sets')}</span></div>
-        <div className="progress"><div style={{ width: `${totalSets ? (100 * doneCount) / totalSets : 0}%` }} /></div>
-      </div>
 
       <div className="chips" ref={chipsRef}>
         {hasWarmup && <button data-on={cur === -1 ? 1 : 0} className={`chip ${cur === -1 ? 'on' : ''}`} onClick={() => setCur(-1)}>{L('Échauffement', 'Warm-up')}</button>}
@@ -262,7 +236,14 @@ export default function Workout() {
         const pdc = ex.mode === 'pdc';
         const prevSs = cur > 0 && active.entries[cur - 1].ss;
         const allDone = entry.sets.length > 0 && entry.sets.every((s) => s.done);
-        const cols = [...(cardio ? ['min', 'km'] : time ? ['+ kg', 's'] : [pdc ? '+ kg' : 'kg', L('reps', 'reps')]), L('Effort', 'Effort')];
+        const open = entry.sets.findIndex((x) => !x.done);
+        // la ligne de saisie : la série qu'on corrige, sinon la prochaine à faire
+        const j = edit != null && entry.sets[edit]?.done ? edit : open;
+        const st = entry.sets[j];
+        const phReps = String(entry.hint?.reps?.[j] ?? entry.target?.max ?? '');
+        const kg = plannedKg(entry, j);
+        const labels = [...(cardio ? ['min', 'km'] : time ? [L('kg en plus', 'added kg'), L('secondes', 'seconds')] : [pdc ? L('kg en plus', 'added kg') : 'kg', L('reps', 'reps')]), L('effort /10', 'effort /10')];
+        const past = sessions.filter((x) => x.entries.some((e) => e.ex === entry.ex && doneSets(e).length)).slice(-3).reverse();
         return (
           <section className="col" style={{ gap: 14 }}>
             <Demo key={ex.id} ex={ex} label={exName(ex, lang)} />
@@ -277,75 +258,75 @@ export default function Workout() {
             </div>
             {(entry.ss || prevSs) && <p className="small soft" style={{ fontWeight: 600 }}>{entry.ss ? L('Superset : enchaîne avec le suivant', 'Superset: go straight to the next one') : L('Superset avec le précédent', 'Superset with the previous one')}</p>}
             {entry.swappedFrom && (
-              <div className="row small" style={{ marginTop: -6, gap: 8, flexWrap: 'wrap' }}>
-                <span className="muted">{L('Remplace', 'Replaces')} : <b className="soft">{entry.swappedFrom.label ?? exName(getEx(entry.swappedFrom.ex), lang)}</b></span>
-                <button className="btn sm" onClick={() => swapTo(entry.swappedFrom!.ex)}><Icon name="back" size={14} />{L('Revenir', 'Go back')}</button>
+              <p className="small muted" style={{ marginTop: -8 }}>{L('Remplace', 'Replaces')} {entry.swappedFrom.label ?? exName(getEx(entry.swappedFrom.ex), lang)}. <button className="linkish" onClick={() => { setEdit(null); swapTo(entry.swappedFrom!.ex); }}>{L('Revenir', 'Go back')}</button></p>
+            )}
+            {entry.suggestion && !allDone && <p className="small soft">{entry.suggestion}</p>}
+
+            {st ? (
+              <div className="logbox">
+                <p className="h3">{st.done ? L(`Corriger la série ${j + 1}`, `Edit set ${j + 1}`) : L(`Série ${j + 1} sur ${entry.sets.length}`, `Set ${j + 1} of ${entry.sets.length}`)}</p>
+                <div className="logrow" key={`${entry.ex}-${j}`}>
+                  {cardio ? (
+                    <>
+                      <NumInput className="cell" inputMode="decimal" aria-label="Minutes" placeholder={phReps} value={st.sec != null ? Math.round(st.sec / 60) : undefined} onValue={(v) => patchSet(cur, j, { sec: v != null ? v * 60 : undefined })} />
+                      <NumInput className="cell" inputMode="decimal" aria-label="Km" placeholder="—" value={st.km} onValue={(v) => patchSet(cur, j, { km: v })} />
+                    </>
+                  ) : (
+                    <>
+                      <NumInput className="cell" inputMode="decimal" aria-label="Kg" placeholder={kg ? fmtNum(kg, lang, 2) : '—'} value={st.kg} onValue={(v) => patchSet(cur, j, { kg: v })} />
+                      {time
+                        ? <NumInput className="cell" inputMode="numeric" aria-label={L('Secondes', 'Seconds')} placeholder={phReps} value={st.sec} onValue={(v) => patchSet(cur, j, { sec: v })} />
+                        : <NumInput className="cell" inputMode="numeric" aria-label={L('Répétitions', 'Reps')} placeholder={phReps} value={st.reps} onValue={(v) => patchSet(cur, j, { reps: v })} />}
+                    </>
+                  )}
+                  <select className="cell" aria-label={L('Effort ressenti sur 10', 'Effort out of 10')} value={st.rpe ?? ''} onChange={(e) => patchSet(cur, j, { rpe: num(e.target.value) })} style={{ padding: 0, appearance: 'none', textAlignLast: 'center' }}>
+                    <option value="">—</option>
+                    {[6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((r) => <option key={r} value={r}>{fmtNum(r, lang)}</option>)}
+                  </select>
+                  <button className="btn primary" aria-label={st.done ? L('Garder la correction', 'Keep the change') : L('Valider la série', 'Log this set')} onClick={() => (st.done ? setEdit(null) : toggleDone(cur, j))}>
+                    <Icon name={st.done ? 'check' : 'plus'} size={24} stroke={2.6} />
+                  </button>
+                  {labels.map((x) => <span key={x} className="xs muted">{x}</span>)}
+                </div>
+                {st.done && <button className="linkish muted" style={{ alignSelf: 'flex-start' }} onClick={() => { setEdit(null); toggleDone(cur, j); }}>{L('Annuler cette série', 'Undo this set')}</button>}
+              </div>
+            ) : (
+              <div className="row between">
+                <p className="h3">{L('Exercice terminé', 'Exercise done')}</p>
+                <button className="btn text tap" onClick={() => patchEntry(cur, (e) => ({ ...e, sets: [...e.sets, { done: false }] }))}>{L('Ajouter une série', 'Add a set')}</button>
               </div>
             )}
-            {entry.suggestion && <p className="soft">{entry.suggestion}</p>}
 
-            <div className="col" style={{ gap: 6 }}>
-              <div className="setrow head"><span aria-hidden="true" /><span>{L('Avant', 'Last')}</span>{cols.map((c) => <span key={c} style={{ textAlign: 'center' }}>{c}</span>)}<span /></div>
-              {entry.sets.map((st, j) => {
-                const ph = entry.hint;
-                const phReps = ph?.reps?.[j];
-                return (
-                  <div key={j} className={`setrow ${st.done ? 'is-done' : ''}`}>
-                    <span className="n">{j + 1}</span>
-                    <span className="prev ellipsis">{ph?.prev?.[j] ?? '—'}</span>
-                    {cardio ? (
-                      <>
-                        <NumInput className="cell" inputMode="decimal" aria-label="Minutes" placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec != null ? Math.round(st.sec / 60) : undefined} onValue={(v) => patchSet(cur, j, { sec: v != null ? v * 60 : undefined })} />
-                        <NumInput className="cell" inputMode="decimal" aria-label="Km" placeholder="—" value={st.km} onValue={(v) => patchSet(cur, j, { km: v })} />
-                      </>
-                    ) : time ? (
-                      <>
-                        <NumInput className="cell" inputMode="decimal" aria-label="Kg" placeholder="—" value={st.kg} onValue={(v) => patchSet(cur, j, { kg: v })} />
-                        <NumInput className="cell" inputMode="numeric" aria-label={L('Secondes', 'Seconds')} placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.sec} onValue={(v) => patchSet(cur, j, { sec: v })} />
-                      </>
-                    ) : (
-                      <>
-                        <NumInput className="cell" inputMode="decimal" aria-label="Kg" placeholder={ph?.kg != null ? fmtNum(ph.kg, lang, 2) : '—'} value={st.kg} onValue={(v) => patchSet(cur, j, { kg: v })} />
-                        <NumInput className="cell" inputMode="numeric" aria-label={L('Répétitions', 'Reps')} placeholder={String(phReps ?? entry.target?.max ?? '')} value={st.reps} onValue={(v) => patchSet(cur, j, { reps: v })} />
-                      </>
-                    )}
-                    <select className="cell" aria-label={L('Effort ressenti sur 10', 'Effort out of 10')} value={st.rpe ?? ''} onChange={(e) => patchSet(cur, j, { rpe: num(e.target.value) })} style={{ padding: 0, appearance: 'none', textAlignLast: 'center' }}>
-                      <option value="">—</option>
-                      {[6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((r) => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                    <button className={`check ${st.done ? 'on' : ''}`} aria-label={st.done ? L('Annuler la série', 'Undo set') : L('Valider la série', 'Complete set')} aria-pressed={st.done} onClick={() => toggleDone(cur, j)}>
-                      <Icon name="check" size={18} stroke={3} />
-                    </button>
+            {(entry.sets.some((x) => x.done) || past.length > 0) && (
+              <div className="loghist">
+                {entry.sets.some((x) => x.done) && <p className="small muted">{L('Aujourd\'hui', 'Today')}</p>}
+                {entry.sets.map((x, k) => x.done && (
+                  <button key={k} className={`logline ${edit === k ? 'on' : ''}`} aria-label={L(`Corriger la série ${k + 1}`, `Edit set ${k + 1}`)} onClick={() => setEdit(edit === k ? null : k)}>
+                    <Icon name="check" size={16} stroke={3} />
+                    <b className="num grow">{fmtSet(x, ex, lang, time).replace(' × ', ' kg × ')}</b>
+                    {x.rpe != null && <span className="small muted">{L('effort', 'effort')} {fmtNum(x.rpe, lang)}</span>}
+                    <span className="small muted">{L('Corriger', 'Edit')}</span>
+                  </button>
+                ))}
+                {past.length > 0 && (
+                  <div className="row between" style={{ marginTop: 8 }}>
+                    <p className="small muted">{L('Les fois d\'avant', 'Previous times')}</p>
+                    <Link className="small" to={`/exercice/${ex.id}`}>{L('Tout voir', 'See all')}</Link>
                   </div>
-                );
-              })}
-              <div className="row" style={{ marginTop: 4 }}>
-                <button className="btn sm ghost" style={{ flex: 1 }} onClick={() => patchEntry(cur, (e) => ({ ...e, sets: [...e.sets, { done: false }] }))}>+ {L('Série', 'Set')}</button>
-                <button className="btn sm ghost" style={{ flex: 1 }} disabled={entry.sets.length <= 1} onClick={() => patchEntry(cur, (e) => {
-                  const k = e.sets.map((s) => s.done).lastIndexOf(false);
-                  return { ...e, sets: e.sets.filter((_, idx) => idx !== (k >= 0 ? k : e.sets.length - 1)) };
-                })}>− {L('Série', 'Set')}</button>
-              </div>
-            </div>
-            <p className="xs muted">{L('En gris, ce que je te propose : coche la série pour le garder. L\'effort va de 6 (facile) à 10 (tu ne pouvais plus en faire une).', 'In grey, what I suggest: tick the set to keep it. Effort goes from 6 (easy) to 10 (nothing left).')}</p>
-
-            {entry.tip && <p className="small soft">{L('Consigne', 'Cue')} : {entry.tip}</p>}
-
-            <div className="row wrap" style={{ gap: 8 }}>
-              <button className="btn sm" style={{ flex: '1 1 40%' }} onClick={() => setHowto(true)}>{L('Comment faire', 'How to do it')}</button>
-              {!cardio && <button className="btn sm" style={{ flex: '1 1 40%' }} onClick={() => setAlts(true)}>{L('Machine prise ?', 'Machine taken?')}</button>}
-              {!cardio && !time && !quickOpen && <button className="btn sm" style={{ flex: '1 1 40%' }} onClick={() => setQuickOpen(true)}>{L('Tout noter d\'un coup', 'Log all sets at once')}</button>}
-            </div>
-            {quickOpen && (
-              <div className="row">
-                <input className="input" autoFocus value={quick} onChange={(e) => setQuick(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && applyQuick()} placeholder="80 x 6, 80 x 5, 77,5 x 5" aria-label={L('Saisie rapide', 'Quick entry')} />
-                <button className="btn" onClick={applyQuick} disabled={!quick.trim()}>{L('Valider', 'Save')}</button>
+                )}
+                {past.map((x) => (
+                  <div key={x.id} className="logline past">
+                    <span className="small muted" style={{ flex: 'none' }}>{fmtDay(x.start, lang)}</span>
+                    <span className="num grow" style={{ textAlign: 'right' }}>{x.entries.filter((e) => e.ex === entry.ex).flatMap(doneSets).map((y) => fmtSet(y, ex, lang, time)).join(', ')}</span>
+                  </div>
+                ))}
               </div>
             )}
 
-            <input className="input" value={entry.note ?? ''} placeholder={L('Note : sensation, douleur, réglage…', 'Note: feeling, pain, machine setting…')}
-              onChange={(e) => patchEntry(cur, (x) => ({ ...x, note: e.target.value }))} aria-label={L('Note de l\'exercice', 'Exercise note')} />
+            {noteOpen || entry.note ? (
+              <input className="input" autoFocus={noteOpen} value={entry.note ?? ''} placeholder={L('Sensation, douleur, réglage de la machine', 'Feeling, pain, machine setting')}
+                onChange={(e) => patchEntry(cur, (x) => ({ ...x, note: e.target.value }))} aria-label={L('Note de l\'exercice', 'Exercise note')} />
+            ) : null}
 
             <div className="row">
               <button className="btn lg" style={{ flex: 1 }} disabled={cur <= (hasWarmup ? -1 : 0)} onClick={() => setCur(cur - 1)}><Icon name="back" size={18} />{L('Précédent', 'Previous')}</button>
@@ -383,25 +364,12 @@ export default function Workout() {
       {/* ---------- Repos ---------- */}
       {active.restEnd && (
         <div className="timer-bar" role="timer" aria-live="off">
-          <div className="row between" style={{ alignItems: 'flex-end', gap: 14 }}>
-            <div style={{ flex: 'none' }}>
-              <p className="small muted">{L('Repos', 'Rest')}</p>
-              <p className="big num" aria-label={L('Repos restant', 'Rest left')}>{restLeft < 60 ? `${restLeft} s` : fmtSec(restLeft)}</p>
-            </div>
-            <button className="next" onClick={() => upcoming && setCur(upcoming.i)}>
-              {upcoming ? (
-                <>
-                  <span className="small muted ellipsis">{upcoming.i !== cur ? (active.entries[upcoming.i].label ?? exName(getEx(active.entries[upcoming.i].ex), lang)) : L(`Série ${upcoming.j + 1} sur ${active.entries[upcoming.i].sets.length}`, `Set ${upcoming.j + 1} of ${active.entries[upcoming.i].sets.length}`)}</span>
-                  <span className="big num">{fmtSet(upcoming.set, getEx(active.entries[upcoming.i].ex), lang, active.entries[upcoming.i].target?.time).replace(' × ', ' kg × ')}</span>
-                </>
-              ) : <span className="small muted">{L('Toutes les séries sont faites.', 'All sets are done.')}</span>}
-            </button>
-          </div>
           <div className="progress"><div style={{ width: `${active.restTotal ? (100 * restLeft) / active.restTotal : 0}%` }} /></div>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn sm" style={{ flex: 1 }} onClick={() => update((s) => ({ ...s, restEnd: Math.max(Date.now() + 1000, (s.restEnd ?? 0) - 15000) }))}>−15 s</button>
-            <button className="btn sm" style={{ flex: 1 }} onClick={() => update((s) => ({ ...s, restEnd: (s.restEnd ?? Date.now()) + 15000, restTotal: (s.restTotal ?? 0) + 15 }))}>+15 s</button>
-            <button className="btn sm" style={{ flex: 1.2 }} onClick={() => update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }))}>{L('Passer', 'Skip')}</button>
+            <p className="grow"><span className="small muted">{L('Repos', 'Rest')} </span><span className="big num">{restLeft < 60 ? `${restLeft} s` : fmtSec(restLeft)}</span></p>
+            <button className="btn sm" onClick={() => update((s) => ({ ...s, restEnd: Math.max(Date.now() + 1000, (s.restEnd ?? 0) - 15000) }))}>−15 s</button>
+            <button className="btn sm" onClick={() => update((s) => ({ ...s, restEnd: (s.restEnd ?? Date.now()) + 15000, restTotal: (s.restTotal ?? 0) + 15 }))}>+15 s</button>
+            <button className="btn sm" onClick={() => update((s) => ({ ...s, restEnd: undefined, restTotal: undefined }))}>{L('Passer', 'Skip')}</button>
           </div>
         </div>
       )}
@@ -413,6 +381,7 @@ export default function Workout() {
           <Sheet onClose={() => setHowto(false)}>
             <h2 className="h2">{exName(ex, lang)}</h2>
             <Demo ex={ex} label={exName(ex, lang)} />
+            {entry.tip && <p className="soft">{entry.tip}</p>}
             {steps.length > 0 && !english && <ol className="steps">{steps.map((x, i) => <li key={i}>{x}</li>)}</ol>}
             <div className="row">
               <a className="btn" style={{ flex: 1 }} href={youtubeUrl(ex, lang)} target="_blank" rel="noreferrer"><Icon name="video" size={18} />{L('Vidéos', 'Videos')}</a>
@@ -426,9 +395,11 @@ export default function Workout() {
       {menu && entry && (
         <Sheet onClose={() => setMenu(false)}>
           <h2 className="h2">{entry.label ?? exName(getEx(entry.ex), lang)}</h2>
+          <button className="btn lg block" onClick={() => { setMenu(false); setAlts(true); }}><Icon name="copy" size={18} />{L('Machine prise : changer d\'exercice', 'Machine taken: swap exercise')}</button>
+          <button className="btn lg block" onClick={() => { setMenu(false); setHowto(true); }}><Icon name="video" size={18} />{L('Comment faire', 'How to do it')}</button>
+          <button className="btn lg block" onClick={() => { setMenu(false); setNoteOpen(true); }}><Icon name="edit" size={18} />{L('Écrire une note', 'Write a note')}</button>
+          {entry.sets.length > 1 && entry.sets.some((x) => !x.done) && <button className="btn lg block" onClick={() => { setMenu(false); patchEntry(cur, (e) => { const k = e.sets.map((x) => x.done).lastIndexOf(false); return { ...e, sets: e.sets.filter((_, n) => n !== k) }; }); }}><Icon name="close" size={18} />{L('Faire une série de moins', 'Do one set less')}</button>}
           <Link className="btn lg block" to={`/exercice/${entry.ex}`}><Icon name="list" size={18} />{L('Fiche et historique', 'Details and history')}</Link>
-          <a className="btn lg block" href={youtubeUrl(getEx(entry.ex), lang)} target="_blank" rel="noreferrer"><Icon name="video" size={18} />{L('Vidéos de l\'exercice', 'Exercise videos')}</a>
-          <button className="btn lg block" onClick={() => { setMenu(false); setAlts(true); }}><Icon name="copy" size={18} />{L('Alternatives (machine prise…)', 'Alternatives (machine taken…)')}</button>
           <button className="btn lg block" onClick={() => { setMenu(false); setPicker('replace'); }}><Icon name="search" size={18} />{L('Remplacer par un autre exercice', 'Swap for another exercise')}</button>
           <button className="btn danger lg block" onClick={() => {
             setMenu(false);

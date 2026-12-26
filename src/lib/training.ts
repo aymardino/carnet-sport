@@ -94,25 +94,10 @@ export function fmtSet(st: SetLog, ex: Exercise, lang: Lang, time?: boolean): st
   return st.reps != null ? `${st.reps} ${L(lang, 'reps', 'reps')}` : '—';
 }
 
-/** Prochaine série à faire (exercice en cours, puis les suivants, puis ce qui reste), avec les valeurs proposées. */
-export function nextSet(s: Session, cur: number): { i: number; j: number; set: SetLog } | undefined {
-  const n = s.entries.length;
-  const from = Math.min(Math.max(0, cur), Math.max(0, n - 1));
-  for (let k = 0; k < n; k++) {
-    const i = (from + k) % n;
-    const e = s.entries[i];
-    const j = e.sets.findIndex((x) => !x.done);
-    if (j < 0) continue;
-    const st = e.sets[j];
-    const mode = getEx(e.ex).mode;
-    const plan = e.hint?.reps?.[j] ?? e.target?.max;
-    const set: SetLog = { ...st, kg: st.kg ?? e.hint?.kg };
-    if (mode === 'cardio') set.sec = st.sec ?? (plan ? plan * 60 : undefined);
-    else if (e.target?.time || mode === 'duree') set.sec = st.sec ?? plan;
-    else set.reps = st.reps ?? plan;
-    return { i, j, set };
-  }
-  return undefined;
+/** Charge proposée pour la série j : celle de la série d'avant aujourd'hui, sinon celle de la progression. */
+export function plannedKg(e: EntryLog, j: number): number | undefined {
+  const before = e.sets.slice(0, Math.max(0, j)).filter((x) => x.done && x.kg != null).pop();
+  return before?.kg ?? e.hint?.kg;
 }
 
 /* ---------- Phases ---------- */

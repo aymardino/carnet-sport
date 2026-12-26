@@ -262,6 +262,13 @@ textarea.input { min-height: 88px; padding: 11px 13px; resize: vertical; }
 .setrow .prev { font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .setrow .n { font-family: var(--figures); font-weight: 700; text-align: center; color: var(--muted); }
 .setrow.is-done .cell { background: none; }
+.logbox { display: flex; flex-direction: column; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px; }
+.logrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 64px; gap: 4px 8px; text-align: center; }
+.logrow .cell { min-height: 58px; font-size: 22px; font-family: var(--figures); font-weight: 700; }
+.logrow .btn { min-height: 58px; padding: 0; }
+.loghist { display: flex; flex-direction: column; }
+.logline { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); text-align: left; width: 100%; font-size: 16px; }
+.logline.on { background: var(--card2); }
 .cell { min-width: 0; min-height: 46px; border-radius: var(--r-ctl); border: 0; background: var(--card2); color: var(--text); text-align: center; font-weight: 600; font-size: 17px; width: 100%; font-variant-numeric: tabular-nums; }
 .stepper { display: flex; align-items: center; min-height: 46px; border-radius: var(--r-ctl); background: var(--card2); }
 .stepper button { width: 44px; min-height: 46px; border: 0; background: none; font-size: 20px; font-weight: 600; }
