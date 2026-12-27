@@ -171,6 +171,8 @@ export interface Session {
   phase?: string;
   /** importée depuis un carnet (historique) */
   imported?: boolean;
+  /** semaine du programme à laquelle la séance compte (son lundi), quand ce n'est pas celle où elle est faite */
+  week?: string;
   /** étape affichée pendant la séance (-1 = échauffement) */
   cur?: number;
   restEnd?: number;

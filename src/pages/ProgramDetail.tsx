@@ -97,7 +97,7 @@ export default function ProgramDetail() {
 
       {isActive ? (
         <div className="row">
-          {plan.template && <button className="btn primary lg" style={{ flex: 1.4 }} onClick={() => start(plan.template, p.id)}><Icon name="play" size={16} />{plan.lateFrom ? L('Rattraper', 'Catch up') : plan.rest ? L('Séance suivante', 'Next session') : L('Séance du jour', 'Today\'s session')}</button>}
+          {plan.template && <button className="btn primary lg" style={{ flex: 1.4 }} onClick={() => start(plan.template, p.id, plan.week)}><Icon name="play" size={16} />{plan.lateFrom ? L('Rattraper', 'Catch up') : plan.rest ? L('Séance suivante', 'Next session') : L('Séance du jour', 'Today\'s session')}</button>}
           <button className="btn lg" style={{ flex: 1 }} onClick={() => { if (window.confirm(L('Arrêter de suivre ce programme ?', 'Stop following this program?'))) setActive(null); }}>{L('Arrêter', 'Stop')}</button>
         </div>
       ) : (
@@ -139,9 +139,10 @@ export default function ProgramDetail() {
             const t = getTemplate(d.templateId);
             if (!t) return null;
             const last = [...mine].reverse().find((s) => s.templateId === t.id);
-            const st = isActive ? plan.slots.find((x) => x.templateId === d.templateId && x.weekday === (d.weekday ?? 0))?.status : undefined;
+            const slot = isActive ? plan.slots.find((x) => x.templateId === d.templateId && x.planned === (d.weekday ?? 0)) : undefined;
+            const st = slot?.status;
             const next = isActive && plan.template?.id === t.id;
-            const day = d.weekday ? tx(WEEKDAYS[d.weekday - 1]) : `${L('Jour', 'Day')} ${i + 1}`;
+            const day = d.weekday ? tx(WEEKDAYS[(slot?.weekday || d.weekday) - 1]) : `${L('Jour', 'Day')} ${i + 1}`;
             return (
               <Link key={i} to={`/seance/${t.id}?p=${p.id}`} className="card link">
                 <SessionMap ids={t.items.map((x) => x.ex)} size={52} />

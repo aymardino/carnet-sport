@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
 import { getEx, getProgram } from '../lib/exercises';
-import { addDays, fmtDay, fmtDuration, fmtLong, fmtMinutes, isoDate, mondayOf, today } from '../lib/dates';
+import { addDays, fmtDay, fmtDuration, fmtLong, fmtMinutes, isoDate, mondayOf, today, weekday } from '../lib/dates';
 import { coachTip, dayPlan, phaseAt, sessionKm, sessionName, sessionVolume, weekStreak } from '../lib/training';
 import { getTemplate } from '../lib/exercises';
 import { exportBackup } from '../lib/backup';
@@ -38,6 +38,12 @@ export default function Home() {
   const phase = phaseAt(program, activeProgram, now, lang);
   const plan = program ? dayPlan(program, sessions, now, settings.catchUp !== false) : null;
   const [weekOpen, setWeekOpen] = useState(false);
+  // la semaine est finie : première séance de la suivante, pour prendre de l'avance
+  const earlySlot = plan?.ahead?.slots.find((x) => x.status !== 'done');
+  const earlyT = earlySlot && getTemplate(earlySlot.templateId);
+  const early = earlyT && plan?.ahead ? { t: earlyT, week: plan.ahead.week } : undefined;
+  // séances du programme faites pour cette semaine, même celles prises en avance
+  const slotsDone = plan?.slots.length ? plan.slots.filter((x) => x.status === 'done').length : undefined;
   const wdName = (w?: number) => { const d = w ? tx(WEEKDAYS[(w - 1) % 7]) : ''; return lang === 'en' ? d : d.toLowerCase(); };
 
   const week = useMemo(() => {
@@ -104,8 +110,8 @@ export default function Home() {
                     : L(`${plan.template.items.length} exercices, environ ${plan.template.duration} min`, `${plan.template.items.length} exercises, about ${plan.template.duration} min`)}</p>
             </div>
             <div className="row wrap">
-              <button className={`btn lg ${plan.rest ? '' : 'primary'}`} style={{ flex: 1.4 }} onClick={() => start(plan.template, program.id)}>
-                <Icon name="play" size={16} />{plan.rest ? L('Faire quand même', 'Train anyway') : L('Démarrer', 'Start')}
+              <button className={`btn lg ${plan.rest ? '' : 'primary'}`} style={{ flex: 1.4 }} onClick={() => start(plan.template, program.id, plan.week)}>
+                <Icon name="play" size={16} />{plan.week ? L('Commencer', 'Start') : plan.rest ? L('Faire quand même', 'Train anyway') : L('Démarrer', 'Start')}
               </button>
               <Link className="btn lg" style={{ flex: 1 }} to={`/seance/${plan.template.id}?p=${program.id}`}>{L('Aperçu', 'Preview')}</Link>
               {plan.slots.length > 0 && <button className="btn lg" style={{ flex: 'none', width: 52, padding: 0 }} aria-label={L('Ma semaine : changer de séance', 'My week: switch workout')} onClick={() => setWeekOpen(true)}><Icon name="calendar" size={20} /></button>}
@@ -113,6 +119,11 @@ export default function Home() {
             {plan.lateFrom && plan.todayTemplate && (
               <button className="linkish" onClick={() => start(plan.todayTemplate, program.id)}>
                 {L(`Ou faire ${tx(plan.todayTemplate.name)} à la place`, `Or do ${tx(plan.todayTemplate.name)} instead`)}
+              </button>
+            )}
+            {plan.lateFrom && !plan.todayTemplate && early && (
+              <button className="linkish" onClick={() => start(early.t, program.id, early.week)}>
+                {L('Ou commencer déjà la semaine prochaine', 'Or start next week now')}
               </button>
             )}
           </div>
@@ -175,7 +186,7 @@ export default function Home() {
       <section aria-label={L('Cette semaine', 'This week')}>
         <div className="row between" style={{ marginBottom: 12 }}>
           <h2 className="h2">{L('Cette semaine', 'This week')}</h2>
-          <span className="small muted">{weekSessions.length}{program ? ` / ${program.perWeek}` : ''} {L(weekSessions.length > 1 || program ? 'séances' : 'séance', weekSessions.length === 1 && !program ? 'workout' : 'workouts')}</span>
+          <span className="small muted">{slotsDone ?? weekSessions.length}{program ? ` / ${program.perWeek}` : ''} {L(weekSessions.length > 1 || program ? 'séances' : 'séance', weekSessions.length === 1 && !program ? 'workout' : 'workouts')}</span>
         </div>
         <div className="wk">
           {week.map((d) => (
@@ -247,20 +258,27 @@ export default function Home() {
               ? L(`Ta semaine se décale : dernière séance ${wdName(plan.endWeekday)}.`, `Your week shifts: last workout on ${wdName(plan.endWeekday)}.`)
               : L('Il reste plus de séances que de jours : saute la moins importante ou reporte-la à lundi.', 'More workouts left than days: skip the least important one or move it to Monday.')}</p>
           )}
-          <div className="list">
-            {plan.slots.map((x, i) => {
-              const t = getTemplate(x.templateId);
-              const tag = x.status === 'done' ? [L('Faite', 'Done'), 'accent'] : x.status === 'late' ? [L('En retard', 'Late'), 'orange'] : x.status === 'today' ? [L('Aujourd\'hui', 'Today'), 'cyan'] : [L('À venir', 'Upcoming'), 'plain'];
-              return (
-                <button key={i} className="card link" style={{ border: 0, width: '100%', textAlign: 'left', padding: 10, opacity: x.status === 'done' ? 0.6 : 1 }} disabled={x.status === 'done' || !t}
-                  onClick={() => { setWeekOpen(false); start(t, program.id); }}>
-                  <SessionMap ids={t?.items.map((it) => it.ex) ?? []} size={44} />
-                  <div className="grow"><p className="small" style={{ fontWeight: 600 }}>{t ? tx(t.name) : '?'}</p><p className="xs muted">{L('Prévue', 'Planned')} {wdName(x.weekday)}</p></div>
-                  <span className={`tag ${tag[1]}`}>{tag[0]}</span>
-                </button>
-              );
-            })}
-          </div>
+          {[{ slots: plan.slots, week: undefined as string | undefined }, ...(plan.ahead ? [plan.ahead] : [])]
+            .filter((wk) => wk.week || !plan.ahead || wk.slots.some((x) => x.status !== 'done')).map((wk) => (
+            <Fragment key={wk.week ?? 'now'}>
+              {wk.week && <h2 className="h2">{L('Semaine prochaine', 'Next week')}</h2>}
+              <div className="list">
+                {wk.slots.map((x, i) => {
+                  const t = getTemplate(x.templateId);
+                  const tag = x.status === 'done' ? [L('Faite', 'Done'), 'accent'] : x.status === 'late' ? [L('En retard', 'Late'), 'orange'] : x.status === 'today' ? [L('Aujourd\'hui', 'Today'), 'cyan'] : [L('À venir', 'Upcoming'), 'plain'];
+                  const s = x.sessionId ? sessions.find((y) => y.id === x.sessionId) : undefined;
+                  return (
+                    <button key={i} className="card link" style={{ border: 0, width: '100%', textAlign: 'left', padding: 10, opacity: x.status === 'done' ? 0.6 : 1 }} disabled={x.status === 'done' || !t}
+                      onClick={() => { setWeekOpen(false); start(t, program.id, wk.week); }}>
+                      <SessionMap ids={t?.items.map((it) => it.ex) ?? []} size={44} />
+                      <div className="grow"><p className="small" style={{ fontWeight: 600 }}>{t ? tx(t.name) : '?'}</p><p className="xs muted">{s ? `${L('Faite', 'Done')} ${wdName(weekday(new Date(s.start)))}` : `${L('Prévue', 'Planned')} ${wdName(x.weekday)}`}</p></div>
+                      <span className={`tag ${tag[1]}`}>{tag[0]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Fragment>
+          ))}
           <p className="xs muted">{settings.catchUp !== false
             ? L('Rattrapage activé : une séance ratée t\'est proposée le lendemain (Réglages).', 'Catch-up on: a missed workout is offered the next day (Settings).')
             : L('Rattrapage désactivé : l\'appli suit les jours prévus (Réglages).', 'Catch-up off: the app follows the planned days (Settings).')}</p>
@@ -271,7 +289,7 @@ export default function Home() {
         <Sheet onClose={() => setParams({})}>
           <h2 className="h2">{L('Ajouter', 'Add')}</h2>
           {program && plan?.template && (
-            <button className="btn primary lg block" onClick={() => { setParams({}); start(plan.template, program.id); }}>
+            <button className="btn primary lg block" onClick={() => { setParams({}); start(plan.template, program.id, plan.week); }}>
               {L('Démarrer', 'Start')} {tx(plan.template.name)}
             </button>
           )}

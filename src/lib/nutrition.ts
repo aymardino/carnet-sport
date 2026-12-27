@@ -1,8 +1,8 @@
 import type { AiMeal, AiMealItem, BodyEntry, Food, FoodLog, Lang, Macros, MealKey, NutriProfile, PhaseKind } from '../types';
 import { useStore } from './store';
 import { getProgram } from './exercises';
-import { phaseAt } from './training';
-import { addDays, isoDate, mondayOf, parseIso, weekday } from './dates';
+import { phaseAt, trainingPlanned } from './training';
+import { addDays, isoDate, mondayOf, parseIso } from './dates';
 import { AiError, askClaude } from './ai';
 
 /* ---------- Repas ---------- */
@@ -68,7 +68,7 @@ export function dayContext(date: Date): DayCtx {
   const iso = isoDate(date);
   const didTrain = s.sessions.some((x) => isoDate(new Date(x.start)) === iso) || (s.active ? isoDate(new Date(s.active.start)) === iso : false);
   const scheduled = !!program?.days.some((d) => d.weekday);
-  const planned = scheduled && !!program?.days.some((d) => d.weekday === weekday(date));
+  const planned = scheduled && !!program && trainingPlanned(program, s.sessions, date);
   const phase = phaseAt(program, s.activeProgram, date, s.settings.lang)?.kind;
   return { training: didTrain || planned, phase, perWeek: program?.perWeek ?? 4, scheduled };
 }

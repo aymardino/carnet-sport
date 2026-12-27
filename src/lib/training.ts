@@ -3,7 +3,7 @@ import type {
 } from '../types';
 import { getEx, getTemplate } from './exercises';
 import { nb, tx } from './i18n';
-import { addDays, daysBetween, mondayOf, parseIso, weekday } from './dates';
+import { addDays, daysBetween, isoDate, mondayOf, parseIso, weekday } from './dates';
 import { uid } from './store';
 
 const L = (lang: Lang, fr: string, en: string) => (lang === 'en' ? en : nb(fr));
@@ -144,7 +144,17 @@ export function planFor(program: Program, sessions: Session[], date: Date) {
 
 /* ---------- Semaine du programme : séances faites, en retard, à venir ---------- */
 export type SlotStatus = 'done' | 'late' | 'today' | 'upcoming';
-export interface WeekSlot { templateId: string; weekday: number; status: SlotStatus; sessionId?: string }
+export interface WeekSlot {
+  templateId: string;
+  /** jour proposé cette semaine : avancé si la semaine a été commencée plus tôt */
+  weekday: number;
+  /** jour prévu par le programme */
+  planned: number;
+  /** faite avant le début de la semaine */
+  early?: boolean;
+  status: SlotStatus;
+  sessionId?: string;
+}
 export interface DayPlan {
   template?: Template;
   /** pas de séance proposée aujourd'hui */
@@ -158,6 +168,76 @@ export interface DayPlan {
   /** jour où la semaine se termine si on fait une séance par jour (8 = déborde sur la semaine suivante) */
   endWeekday?: number;
   slots: WeekSlot[];
+  /** semaine (son lundi) à laquelle compte la séance proposée, si c'est la suivante */
+  week?: string;
+  /** la semaine est finie : séances de la suivante, qu'on peut commencer en avance */
+  ahead?: { week: string; slots: WeekSlot[] };
+}
+
+/** Séances du programme rangées semaine par semaine. Une séance refaite une fois la semaine finie compte pour la suivante. */
+function weekDone(program: Program, sessions: Session[], monday: Date): (Session | undefined)[] {
+  const days = [...program.days].sort((a, b) => (a.weekday ?? 0) - (b.weekday ?? 0));
+  const lastWd = Math.max(...days.map((d) => d.weekday ?? 0));
+  const mine = sessions.filter((s) => s.programId === program.id).sort((a, b) => a.start - b.start);
+  const target = isoDate(monday);
+  let early: Session[] = [];
+  let mon = mine.length ? mondayOf(new Date(mine[0].start)) : monday;
+  for (;;) {
+    const iso = isoDate(mon);
+    const next = addDays(mon, 7);
+    const done: (Session | undefined)[] = days.map(() => undefined);
+    const put = (s: Session) => {
+      const i = days.findIndex((d, k) => !done[k] && d.templateId === s.templateId);
+      if (i >= 0) done[i] = s;
+      return i >= 0;
+    };
+    early.forEach(put);
+    early = [];
+    for (const s of mine) {
+      if (s.start < mon.getTime() || s.start >= next.getTime()) continue;
+      if (s.week && s.week > iso) { early.push(s); continue; }
+      const over = done.every(Boolean) || weekday(new Date(s.start)) > lastWd;
+      if (!put(s) && over) early.push(s);
+    }
+    if (iso >= target) return iso === target ? done : days.map(() => undefined);
+    mon = next;
+  }
+}
+
+/** Les séances d'une semaine, avec leur état un jour donné (wd : 1 = lundi, 0 = la semaine n'a pas commencé). */
+function weekSlots(program: Program, sessions: Session[], monday: Date, wd: number): WeekSlot[] {
+  const days = [...program.days].sort((a, b) => (a.weekday ?? 0) - (b.weekday ?? 0));
+  const done = weekDone(program, sessions, monday);
+  // premières séances faites avant lundi : les suivantes avancent d'autant de jours
+  let shift = 0;
+  for (let i = 0; i < days.length; i++) {
+    const s = done[i];
+    if (!s || s.start >= monday.getTime()) break;
+    shift = Math.max(0, (days[i].weekday ?? 0) - (weekday(new Date(s.start)) - 7));
+  }
+  let prev = { eff: 0, planned: 0 };
+  return days.map((d, i) => {
+    const s = done[i];
+    const planned = d.weekday ?? 0;
+    const eff = s ? planned : Math.max(planned - shift, 1, prev.eff + (planned > prev.planned ? 1 : 0));
+    if (!s) prev = { eff, planned };
+    return { templateId: d.templateId, planned, weekday: eff, sessionId: s?.id, early: !!s && s.start < monday.getTime(), status: s ? 'done' : eff < wd ? 'late' : eff === wd ? 'today' : 'upcoming' };
+  });
+}
+
+/** Jour d'entraînement prévu à cette date, semaine avancée comprise. */
+export function trainingPlanned(program: Program, sessions: Session[], date: Date) {
+  const wd = weekday(date);
+  return weekSlots(program, sessions, mondayOf(date), wd).some((x) => !x.early && x.weekday === wd);
+}
+
+/** Semaine à laquelle compte une séance commencée maintenant : la suivante si celle-ci est finie et que la séance y est déjà faite. */
+export function weekFor(program: Program, sessions: Session[], templateId: string | undefined, date: Date): string | undefined {
+  if (!program.days.some((d) => d.weekday)) return undefined;
+  const slots = weekSlots(program, sessions, mondayOf(date), weekday(date));
+  if (slots.some((x) => x.templateId === templateId && x.status !== 'done')) return undefined;
+  const over = slots.every((x) => x.status === 'done') || weekday(date) > Math.max(...slots.map((x) => x.planned));
+  return over && slots.some((x) => x.templateId === templateId) ? isoDate(addDays(mondayOf(date), 7)) : undefined;
 }
 
 /** Séance du jour, avec rattrapage : une séance ratée est proposée le jour suivant et la semaine se décale. */
@@ -167,37 +247,37 @@ export function dayPlan(program: Program, sessions: Session[], date: Date, catch
     const p = planFor(program, sessions, date);
     return { template: p.template, rest: false, doneToday: false, slots: [] };
   }
-  const mon = mondayOf(date).getTime();
-  const end = mon + 7 * 86400000;
+  const monday = mondayOf(date);
   const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const wk = sessions.filter((s) => s.programId === program.id && s.start >= mon && s.start < end).sort((a, b) => a.start - b.start);
   const wd = weekday(date);
-  const used = new Set<string>();
-  const slots: WeekSlot[] = [...program.days].sort((a, b) => (a.weekday ?? 0) - (b.weekday ?? 0)).map((d) => {
-    const s = wk.find((x) => !used.has(x.id) && x.templateId === d.templateId);
-    if (s) used.add(s.id);
-    const w = d.weekday ?? 0;
-    return { templateId: d.templateId, weekday: w, sessionId: s?.id, status: s ? 'done' : w < wd ? 'late' : w === wd ? 'today' : 'upcoming' };
-  });
-  const doneToday = wk.some((s) => s.start >= dayStart && s.start < dayStart + 86400000);
+  const slots = weekSlots(program, sessions, monday, wd);
+  const doneToday = sessions.some((s) => s.programId === program.id && s.start >= dayStart && s.start < dayStart + 86400000);
   const pending = slots.filter((x) => x.status !== 'done');
   const late = slots.filter((x) => x.status === 'late');
   const todaySlot = slots.find((x) => x.weekday === wd && x.status === 'today');
   const startWd = doneToday ? wd + 1 : wd;
   const endWeekday = pending.length ? startWd + pending.length - 1 : undefined;
-  const nextAfter = slots.find((x) => x.status === 'upcoming') ?? slots[0];
+  // semaine terminée : on peut commencer la suivante
+  const over = !pending.length || wd > Math.max(...slots.map((x) => x.planned));
+  const nextMonday = addDays(monday, 7);
+  const nextSlots = weekSlots(program, sessions, nextMonday, 0);
+  const ahead = over && nextSlots.some((x) => x.status !== 'done') ? { week: isoDate(nextMonday), slots: nextSlots } : undefined;
+  const base = { doneToday, endWeekday, slots, ahead };
+  const following = (): DayPlan => {
+    const x = nextSlots.find((y) => y.status !== 'done') ?? nextSlots[0];
+    return { ...base, template: getTemplate(x.templateId), rest: true, nextWeekday: x.weekday, week: isoDate(nextMonday) };
+  };
+  const upcoming = slots.find((x) => x.status === 'upcoming');
   if (doneToday) {
-    const nxt = catchUp ? pending[0] : slots.find((x) => x.status === 'upcoming');
-    return { template: getTemplate((nxt ?? nextAfter).templateId), rest: true, nextWeekday: nxt ? Math.max(wd + 1, nxt.weekday) : nextAfter.weekday, doneToday, endWeekday, slots };
+    const nxt = catchUp ? pending[0] : upcoming;
+    const day = nxt ? Math.max(wd + 1, nxt.weekday) : 8;
+    return nxt && day <= 7 ? { ...base, template: getTemplate(nxt.templateId), rest: true, nextWeekday: day } : following();
   }
   if (catchUp && late.length) {
-    return {
-      template: getTemplate(late[0].templateId), rest: false, lateFrom: late[0].weekday,
-      todayTemplate: todaySlot ? getTemplate(todaySlot.templateId) : undefined, doneToday, endWeekday, slots
-    };
+    return { ...base, template: getTemplate(late[0].templateId), rest: false, lateFrom: late[0].weekday, todayTemplate: todaySlot ? getTemplate(todaySlot.templateId) : undefined };
   }
-  if (todaySlot) return { template: getTemplate(todaySlot.templateId), rest: false, doneToday, endWeekday, slots };
-  return { template: getTemplate(nextAfter.templateId), rest: true, nextWeekday: nextAfter.weekday, doneToday, endWeekday, slots };
+  if (todaySlot) return { ...base, template: getTemplate(todaySlot.templateId), rest: false };
+  return upcoming ? { ...base, template: getTemplate(upcoming.templateId), rest: true, nextWeekday: upcoming.weekday } : following();
 }
 
 /* ---------- Coach de progression (double progression) ---------- */
@@ -311,7 +391,7 @@ export function weekStreak(sessions: Session[], now = new Date()) {
 
 /* ---------- Construire une séance ---------- */
 export function buildSession(
-  t: Template | undefined, opts: { programId?: string; deload?: boolean; phase?: string; sessions: Session[]; settings: Settings; lang: Lang }
+  t: Template | undefined, opts: { programId?: string; deload?: boolean; phase?: string; week?: string; sessions: Session[]; settings: Settings; lang: Lang }
 ): Session {
   const { lang } = opts;
   const entries: EntryLog[] = (t?.items ?? []).map((item) => {
@@ -342,7 +422,8 @@ export function buildSession(
     entries,
     cardioAfter: t?.cardioAfter,
     deload: opts.deload,
-    phase: opts.phase
+    phase: opts.phase,
+    week: opts.week
   };
 }
 

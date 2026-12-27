@@ -357,3 +357,5 @@ html { --track: var(--card2); }
 .cover-img.exo img { object-fit: contain; object-position: 50% 50%; }
 html[data-look="clair"] .cover-img.exo { background: none; }
 html[data-look="clair"] .cover-img.exo img { mix-blend-mode: multiply; }
+
+.sheet .list { flex: none; }

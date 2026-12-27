@@ -66,13 +66,14 @@ function Mine() {
             <ProgramCard p={active} active />
             {active.days.map((d, i) => {
               const t = getTemplate(d.templateId);
-              const st = week?.slots.find((x) => x.templateId === d.templateId && x.weekday === d.weekday)?.status;
+              const slot = week?.slots.find((x) => x.templateId === d.templateId && x.planned === d.weekday);
+              const st = slot?.status;
               return t ? (
                 <Link key={i} to={`/seance/${t.id}?p=${active.id}`} className="line">
                   <span className={`grow ${st === 'done' ? 'muted' : ''}`}>{tx(t.name)}</span>
                   <span className="small muted row" style={{ gap: 6, ...(st === 'late' ? { color: 'var(--orange)' } : {}) }}>
                     {st === 'done' && <Icon name="check" size={16} stroke={3} className="accent" />}
-                    {st === 'done' ? L('Faite', 'Done') : st === 'late' ? L('À rattraper', 'To catch up') : st === 'today' ? L('Aujourd\'hui', 'Today') : d.weekday ? tx(WEEKDAYS[d.weekday - 1]) : ''}
+                    {st === 'done' ? L('Faite', 'Done') : st === 'late' ? L('À rattraper', 'To catch up') : st === 'today' ? L('Aujourd\'hui', 'Today') : d.weekday ? tx(WEEKDAYS[(slot?.weekday ?? d.weekday) - 1]) : ''}
                   </span>
                 </Link>
               ) : null;
