@@ -60,7 +60,8 @@ export default function Settings() {
           <p>Forge 1.3, {libraryCount()} {L('exercices', 'exercises')}</p>
           <p>{L('Gratuit, sans compte, sans publicité. Tes données ne quittent jamais ton téléphone (sauf les appels au coach IA, envoyés à Anthropic avec ta clé, et les recherches de produits envoyées à Open Food Facts).', 'Free, no account, no ads. Your data never leaves your phone (except AI coach requests, sent to Anthropic with your key, and product lookups sent to Open Food Facts).')}</p>
           <p className="xs muted">{L('Produits du commerce : Open Food Facts (ODbL). Aliments de base : valeurs moyennes indicatives.', 'Packaged products: Open Food Facts (ODbL). Basic foods: indicative average values.')}</p>
-          <p className="xs muted">{L('Photos et consignes d\'exercices : free-exercise-db (domaine public). Planches anatomiques : react-native-body-highlighter (MIT). Les conseils de l\'appli ne remplacent pas l\'avis d\'un médecin ou d\'un coach.', 'Exercise photos and instructions: free-exercise-db (public domain). Body maps: react-native-body-highlighter (MIT). The app\'s advice doesn\'t replace a doctor\'s or coach\'s opinion.')}</p>
+          <p className="xs muted">{L('Dessins d\'exercices :', 'Exercise drawings: exercise data by')} <a href="https://repdb.co" target="_blank" rel="noreferrer">RepDB (repdb.co)</a>.</p>
+          <p className="xs muted">{L('Autres photos et consignes : free-exercise-db (domaine public). Planches anatomiques : react-native-body-highlighter (MIT). Les conseils de l\'appli ne remplacent pas l\'avis d\'un médecin ou d\'un coach.', 'Exercise photos and instructions: free-exercise-db (public domain). Body maps: react-native-body-highlighter (MIT). The app\'s advice doesn\'t replace a doctor\'s or coach\'s opinion.')}</p>
         </section>
       </div>
     );

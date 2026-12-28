@@ -108,7 +108,7 @@ Colonne unique de 560 px maximum, marges de 16 px. Les listes sont des lignes s�
 - **Vignettes** : une séance montre ses muscles (`SessionMap`), un exercice ou un programme montre une photo.
 - **Écran d'exercice**, de haut en bas : étapes numérotées, exécution sur fond blanc avec le muscle en couleur, nom, charge conseillée, trois repères ronds (reps, repos, séries), une seule ligne de saisie, historique. Pas de phrase d'explication. Les actions rares sont dans les trois boutons à droite de l'image.
 - **Le repos se lit dans l'anneau du milieu**, qu'on touche pour le lancer ou le passer. Rien ne recouvre l'écran, rien ne défile tout seul quand on valide : les éléments ne bougent pas sous le doigt.
-- **Photos d'exercices** (`public/ex/`) : personne et matériel détourés, en gris sur blanc. Fabriquées par `scripts/detourage.py` à partir de free-exercise-db.
+- **Images d'exercices** : dessins RepDB sur fond blanc (`src/data/drawings.ts`, `public/ex/`), sinon la photo d'origine. Toujours montrées en entier (`object-fit: contain`), jamais détourées ni recadrées, et rien ne les recouvre.
 - **Bilan** : exercice par exercice, comparé à la dernière fois, puis la prochaine séance. Pas de pourcentage global.
 - **Réglages** : une page par sujet, avec la valeur actuelle sous chaque ligne.
 - **Photo de séance** : la photo d'abord, le texte dessous. Jamais de texte sur une photo.

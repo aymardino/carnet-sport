@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { EntryLog, PlannedEntry, Session, SetLog } from '../types';
 import { useStore } from '../lib/store';
 import { useL, fmtNum } from '../lib/i18n';
-import { exName, exSteps, getEx, youtubeUrl } from '../lib/exercises';
+import { exName, exSteps, frameCount, getEx, isDrawn, youtubeUrl } from '../lib/exercises';
 import { fmtDay, fmtDuration, fmtSec } from '../lib/dates';
 import { fmtSet, freeEntry, doneSets, plannedKg, sessionName, sessionSets } from '../lib/training';
 import { driveAuto } from '../lib/drive';
@@ -273,9 +273,9 @@ export default function Workout() {
         const past = sessions.filter((x) => x.entries.some((e) => e.ex === entry.ex && doneSets(e).length)).slice(-3).reverse();
         return (
           <section className="col" style={{ gap: 14 }}>
-            <div className="stage">
+            <div className={`stage ${isDrawn(ex) ? '' : 'photo'}`}>
               <Demo key={ex.id} ex={ex} label={exName(ex, lang)} />
-              {ex.img > 0 && <span className="stage-map"><MuscleMap p={ex.p} s={ex.s} size={64} bg="transparent" cardio={cardio} /></span>}
+              {frameCount(ex) > 0 && <span className="stage-map"><MuscleMap p={ex.p} s={ex.s} size={46} bg="transparent" cardio={cardio} /></span>}
               <div className="stage-side">
                 <button className="icon-btn" aria-label={L('Machine prise : changer d\'exercice', 'Machine taken: swap exercise')} onClick={() => setAlts(true)}><Icon name="swap" size={20} /></button>
                 <button className="icon-btn" aria-label={L('Comment faire', 'How to do it')} onClick={() => setHowto(true)}><Icon name="info" size={20} /></button>

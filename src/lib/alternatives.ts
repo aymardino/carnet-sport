@@ -1,3 +1,4 @@
+import { frameCount, isDrawn } from './exercises';
 import type { Exercise } from '../types';
 import { BUILTIN_TEMPLATES } from '../data/library';
 
@@ -69,7 +70,7 @@ export function alternatives(ex: Exercise, all: Exercise[], n = 8): Exercise[] {
     if (e.m && e.m === ex.m) s += 2;
     if (e.f && e.f === ex.f) s += 2;
     if (isPopular(e.id)) s += 4;
-    if (e.img > 0 || e.photo) s += 1;
+    if (frameCount(e) > 0) s += isDrawn(e) ? 1.5 : 1;
     if (e.lvl > ex.lvl + 1) s -= 4;
     if (MODS.test(e.en) && !MODS.test(ex.en)) s -= 6;
     if (ODD.test(e.en) && !ODD.test(ex.en)) s -= 6;

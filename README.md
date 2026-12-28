@@ -74,7 +74,7 @@ Règles de design : voir [DESIGN.md](DESIGN.md).
 
 Planches anatomiques : [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), licence MIT (texte dans `src/data/body.ts`).
 
-Consignes en français (`src/data/instructions-fr.ts`, 161 exercices) : rédigées pour Forge. Photos détourées dans `public/ex/` (voir `scripts/detourage.py`). Photos d'origine et consignes en anglais : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense, voir `scripts/free-exercise-db.LICENSE`).
+Consignes en français (`src/data/instructions-fr.ts`, 161 exercices) : rédigées pour Forge. Dessins d'exercices (`public/ex/`, 320 exercices) : Exercise data by [RepDB](https://repdb.co), licence dans `public/ex/LICENCE.txt`. Photos d'origine et consignes en anglais : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense, voir `scripts/free-exercise-db.LICENSE`).
 Traductions françaises : `scripts/noms-fr.txt`. Pour régénérer `src/data/exercises.json` : `npm run data`.
 
 Recettes (`src/data/recipes.ts`) : calories calculées depuis les ingrédients. Photos d'illustration : Wikimedia Commons, auteur et licence dans `src/data/recipe-photos.ts` et sur chaque fiche.

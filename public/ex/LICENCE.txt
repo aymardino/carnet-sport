@@ -1,0 +1,4 @@
+Dessins d'exercices : RepDB, https://repdb.co (offre gratuite, © 2026 Sergei Argutin).
+Utilisés dans l'application Forge, fond passé en blanc. Licence complète :
+https://github.com/sergei-argutin/exercise-dataset/blob/main/LICENSE-DATA.md
+Ces images ne peuvent pas être republiées comme banque d'images ni servir d'entrée à une IA générative.

@@ -45,8 +45,19 @@ export function useAllExercises(): Exercise[] {
 
 const CDN = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/';
 const RAW = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-export const photoUrls = (e: Exercise, n = 0): string[] =>
-  e.photo ? [e.photo] : e.img > n ? [`./ex/${e.id}_${n}.webp`, `${CDN}${e.id}/${n}.jpg`, `${RAW}${e.id}/${n}.jpg`] : [];
+let drawings: Record<string, string[]> = {};
+export const setDrawings = (d: Record<string, string[]>) => { drawings = d; };
+/** L'exercice a-t-il un dessin (carré, sur fond blanc) ? Sinon c'est une photo. */
+export const isDrawn = (e: Exercise) => !e.photo && !!drawings[e.id];
+/** Nombre d'images du mouvement : 2 quand on voit le départ et l'arrivée. */
+export const frameCount = (e: Exercise) => (e.photo ? 1 : drawings[e.id]?.length ?? e.img);
+export const photoUrls = (e: Exercise, n = 0): string[] => {
+  if (e.photo) return [e.photo];
+  const photo = e.img > n ? [`${CDN}${e.id}/${n}.jpg`, `${RAW}${e.id}/${n}.jpg`] : [];
+  const d = drawings[e.id];
+  // un dessin et une photo ne se mélangent pas dans la même animation
+  return d ? (d[n] ? [`./ex/${d[n]}.webp`] : []) : photo;
+};
 
 export const youtubeUrl = (e: Exercise, lang: Lang) => {
   if (e.video) return e.video;
